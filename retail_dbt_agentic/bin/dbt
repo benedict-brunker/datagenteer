@@ -1,0 +1,18 @@
+#!/bin/bash 
+
+# bin/dbt 
+# Wrapper around dbt that automatically injects git context into every run's log. 
+# Usage: exactly the same as normal dbt -- just use `bin/dbt` instead of `dbt`. 
+
+# --- Collect git context --- 
+GIT_BRANCH=$(git rev-parse --abrev-ref HEAD 2>/dev/null || echo "unknown") 
+GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown") 
+GIT_AUTHOR=$(git config user.name 2>/dev/null || echo "unknown") 
+
+# --- Pass everything through to dbt with injected vars --- 
+dbt "$@" 
+    --vars "{
+        \"git_branch\": \"$GIT_BRANCH\",
+        \"git_commit\": \"$GIT_COMMIT\",
+        \"git_author\": \"$GIT_AUTHOR\" 
+    }"

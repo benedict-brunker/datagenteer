@@ -1,12 +1,2 @@
-.env
-__pycache__/
-*.pyc
-.venv/
-target/
-dbt_packages/
-logs/
-cleanup.py
-fix_column.py
-add_indexes.py
-check.py
-*.egg-info/
+*.csv
+*Zone.Identifier

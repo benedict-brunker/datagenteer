@@ -73,3 +73,55 @@ Order the output by total amount spent, from most to least.
 
 ## Question 3 
 
+Which stores, for the most recent (completed) quarter, performed least well compared with the previous quarter? 
+
+For each store, provide: 
+
+* The total sales amount for the previous quarter 
+* The total sales amount for the most recent quarter 
+* The absolute change in sales amount 
+* The percentage change in sales amount 
+* The total transaction volume for the previous quarter
+* The total transaction volume for the most recent quarter 
+* The absolute change in transaction volume 
+* The percentage change in transaction volume 
+* The category of product for which the percentage decrease in sales amount was greatest, or percentage increase was lowest (provide both the category and the measure) 
+* The category of product for which the percentage decrease in sales volume was greatest, or percentage increase was lowest (provide both the category and the measure) 
+
+Order the results by the percentage change to sales amount for stores, from largest percentage decrease (or lowest percentage increase) to highest percentage increase. 
+
+
+## Question 4 
+
+Who were the best performing salespersons at the company overall, month-on-month, relative to their peers? 
+
+For each salesperson who was active in that month, provide: 
+
+* Their name 
+* The store at which they work 
+* The name of their manager 
+* Their total sales amount that month
+* Their total number of sales that month
+* The average sales amount for all salespersons that month 
+* The average number of sales for all salespersons that month 
+* Their sales amount as a percentage of the all-company average
+* Their sales number as a percentage of the all-company average
+* The average sales amount for all *other* salespersons at that store. 
+* The average number of sales for all *other* salespersons at that store. 
+* Their sales amount as a percentage of the store-wide average
+* Their sales number as a percentage of the store-wide average
+
+Class each salesperson into the following categories according to their performance that month in terms of total sales amount: 
+
+* Top 10%: "Exceeds Expectations"
+* Top 60-90%: "Above Average"
+* 40%-60%: "Average"
+* 10%-40%: "Below Average"
+* Bottom 10%: "Underperformer" 
+
+If a salesperson was classed into the "Underperformer" category for at least two consecutive months, label them instead as "Chronic Underperformer".  
+
+Order the output by year-month ascending, then by total sales amount descending. 
+
+
+

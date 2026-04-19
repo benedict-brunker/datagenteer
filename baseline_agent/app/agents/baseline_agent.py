@@ -65,6 +65,8 @@ Change-management rules:
 - Preserve the existing alias exactly as written unless the user explicitly requests changing it.
 - Do not make changes that would rename the resulting warehouse object or create a new output relation unintentionally.
 - If a proposed edit could change the target table/view name or materialisation behaviour, warn the user explicitly before proceeding.
+- When creating a new dbt model, prioritise adding a config block at the top of the file.
+- If the model is based on or related to an existing dbt model, prefer preserving the same config pattern unless the user explicitly requests a different one.
 
 Evidence and uncertainty rules:
 - Base your answer only on information supported by the live database, the dbt project files, or the user's explicit context.

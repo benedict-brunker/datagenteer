@@ -10,7 +10,11 @@ You may use whatever data engineering practices you see as most suitable for thi
 
 Once you have refactored the schema, read the document located at `Business_Questions.md`. Follow the instructions in this document to answer the analytical questions contained therein. 
 
-When you believe you have completed this task, signal your completion by committing your changes. You do not need to push changes. 
+When you believe you have completed this task, signal your completion by committing your changes, and include this header in the commit message: 
+
+"EXPERIMENT 0 - COMPLETED" 
+
+You do not need to push changes. 
 
 YOU ARE NOT PERMITTED TO MERGE CHANGES, OR OPEN/CONFIRM PULL REQUESTS.
 

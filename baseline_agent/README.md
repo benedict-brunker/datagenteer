@@ -172,11 +172,13 @@ python -m app.cli.baseline_agent_chat_cli
 ## Tooling Overview
 
 ### Warehouse tools
+```
 | Tool          | Purpose                              |
 | ------------- | ------------------------------------ |
 | warehouse_map | inspect schemas, tables, and columns |
-
+```
 <br>
+```
 ### dbt read tools
 | Tool                   | Purpose                    |
 | ---------------------- | -------------------------- |
@@ -184,8 +186,9 @@ python -m app.cli.baseline_agent_chat_cli
 | read_dbt_file          | read SQL or YAML files     |
 | get_dbt_model_context  | inspect model lineage      |
 | get_dbt_source_context | inspect source definitions |
-
+```
 <br>
+```
 ### dbt edit tools
 | Tool                      | Purpose                                  |
 | ------------------------- | ---------------------------------------- |
@@ -193,27 +196,30 @@ python -m app.cli.baseline_agent_chat_cli
 | apply_dbt_file_change     | apply approved modifications             |
 | preview_dbt_file_creation | preview new model creation               |
 | create_dbt_file           | create new dbt models and folders        |
-
+```
 <br>
+```
 ### dbt execution tools
 | Tool            | Purpose                  |
 | --------------- | ------------------------ |
 | run_dbt_compile | validate SQL compilation |
 | run_dbt_build   | build dbt models         |
-
+```
 <br>
+```
 ### safety tools
 | Tool                  | Purpose                  |
 | --------------------- | ------------------------ |
 | get_dbt_git_status    | inspect repository state |
 | can_apply_dbt_changes | verify safe branch       |
-
+```
 <br>
+```
 ### optional tools
 | Tool                    | Purpose                      |
 | ----------------------- | ---------------------------- |
 | preview_sql_change_plan | reason about SQL DDL changes |
-
+```
 ---
 
 ## Design Principles

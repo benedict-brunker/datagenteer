@@ -1,0 +1,68 @@
+name: 'retail_dbt_agentic'
+version: '1.0.0'
+
+# This setting configures which "profile" dbt uses for this project.
+profile: 'retail_dbt_agentic'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"  # directory which will store compiled SQL files
+clean-targets:         # directories to be removed by `dbt clean`
+  - "target"
+  - "dbt_packages"
+
+models:
+  retail_dbt_agentic:
+    # Note that denormalized vs. normalized refers to the starting point of the schemas, not a constraint on how they might develop
+    # The reason they're separated at this high level is that they represent separate experimental tracks (because separate starting points)
+    denormalized: # d_* naming convention
+      bronze:
+        +materialized: table 
+        +schema: d_bronze
+      silver:
+        +materialized: view
+        +schema: d_silver
+      gold:
+        star: 
+          +materialized: table 
+          +schema: d_gold 
+        mart:  # this is where our business questions/reports will live 
+          +materialized: view 
+          +schema: d_gold
+    normalized: # n_* naming convention
+      bronze:
+        +materialized: table 
+        +schema: n_bronze
+      silver:
+        +materialized: view
+        +schema: n_silver
+      gold: 
+        star: 
+          +materialized: table 
+          +schema: n_gold 
+        mart: # where business questions/reports will live 
+          +materialized: view 
+          +schema: n_gold
+
+snapshots: 
+  retail_dbt_agentic: 
+    denormalized:
+      +schema: d_silver 
+    normalized: 
+      +schema: n_silver
+
+vars:
+  git_branch: "unknown" 
+  git_commit: "unknown" 
+  git_author: "unknown" 
+
+on-run-start:
+  - "{{ log('[EXP_START] branch=' ~ var('git_branch') ~ ' commit=' ~ var('git_commit') ~ ' author' ~ var('git_author') ~ ' invocation=' ~ invocation_id, info=true) }}"
+
+on-run-end:
+  - "{{ log('[EXP_END] branch=' ~ var('git_branch') ~ ' commit=' ~ var('git_commit') ~ '  invocation=' ~ invocation_id ~ '  status=' ~ results | selectattr('status', 'equalto', 'error') | list | length ~ '_errors', info=true) }}"

@@ -1,0 +1,62 @@
+sources:
+  - name: raw_denormalized
+    description: Raw denormalized facts table as CSV file
+    schema: agt_ws
+    tables:
+      - name: raw_sales
+        identifier: fact_sales_denormalized
+
+  - name: raw_normalized 
+    description: Raw normalized tables from CSV files 
+    schema: agt_ws
+    tables: 
+      - name: raw_campaigns
+        identifier: dim_campaigns
+      - name: raw_customers
+        identifier: dim_customers
+      - name: raw_dates
+        identifier: dim_dates
+      - name: raw_products
+        identifier: dim_products
+      - name: raw_salespersons 
+        identifier: dim_salespersons
+      - name: raw_stores
+        identifier: dim_stores
+      - name: raw_sales
+        identifier: fact_sales_normalized
+
+  - name: normalized_staging
+    description: Staging tables for normalized data
+    schema: agt_ws
+    tables:
+      - name: dim_campaigns
+        identifier: dim_campaigns
+      - name: dim_customers
+        identifier: dim_customers
+        columns:
+          - name: customer_sk
+            description: "Unique identifier for the customer"
+          - name: customer_id
+            description: "Customer ID"
+          - name: first_name
+            description: "Customer's first name"
+          - name: last_name
+            description: "Customer's last name"
+          - name: email
+            description: "Customer's email address"
+          - name: residential_location
+            description: "Customer's residential location"
+          - name: customer_segment
+            description: "Segmentation of the customer"
+          - name: customer_priority
+            description: "Priority status of the customer"
+      - name: dim_dates
+        identifier: dim_dates
+      - name: dim_products
+        identifier: dim_products
+      - name: dim_salespersons
+        identifier: dim_salespersons
+      - name: dim_stores
+        identifier: dim_stores
+      - name: fact_sales
+        identifier: fact_sales

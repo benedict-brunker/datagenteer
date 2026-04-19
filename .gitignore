@@ -1,2 +1,40 @@
 *.csv
 *Zone.Identifier
+
+# Virtual environments
+.venv/
+.venv
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Python cache / compiled files
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*$py.class
+
+# Secrets / local config
+.env
+.env.*
+!.env.example
+.pypirc
+poetry.toml
+
+# Data
+/data/
+
+#logs
+logs/
+
+# dbt artefacts
+target/
+dbt_packages/
+
+# Project runtime outputs (Baseline agent)
+outputs/
+outputs/backups/
+outputs/logs/

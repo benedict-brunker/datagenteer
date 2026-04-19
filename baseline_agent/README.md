@@ -10,7 +10,7 @@ The agent can:
 - create and modify dbt models
 - create new dbt folders and files
 - validate transformations using `dbt compile` and `dbt build`
-- sql creation tasks.
+- generate SQL queries for inspection and validation without directly modifying warehouse tables
 
 The purpose of this baseline agent is to provide a **simple, minimally constrained reference implementation** for evaluating how effectively a single LLM agent can perform data warehouse development tasks using dbt as the primary transformation layer.
 
@@ -37,13 +37,10 @@ The agent is intentionally designed to remain flexible and autonomous, relying o
 - create new dbt model files
 - create folders inside the dbt project structure
 - preview file changes before applying them
-- preserve existing dbt config blocks when modifying models
-- follow existing project conventions when creating new models
 
 ### dbt validation
 - run `dbt compile`
 - run `dbt build`
-- validate model changes incrementally
 - compile specific models for faster feedback
 
 ### SQL reasoning support
@@ -54,7 +51,8 @@ The agent is intentionally designed to remain flexible and autonomous, relying o
 
 ## Project Structure
 
-BASELINE_AGENT/
+```
+baseline_agent/
 │
 ├── app/
 │ ├── agents/
@@ -87,7 +85,7 @@ BASELINE_AGENT/
 ├── pyproject.toml
 ├── poetry.lock
 └── README.md
-
+```
 ---
 
 ## Requirements
@@ -122,28 +120,22 @@ DBT_PROJECT_PATH=/absolute/path/to/dbt/project
 
 ## Installation
 
-### 1. Create virtual environment
+### 1. Install Python environment
 
+This project uses **Poetry** to manage dependencies and the virtual environment.
+
+#### Install dependencies
 ```bash
-python -m venv .venv
-
-# macOS / Linux
-source .venv/bin/activate
-
-# Windows
-.venv\Scripts\activate
-```
-
-### 2. Install Dependencies
-
-Using poetry:
-``` bash
 poetry install
 ```
+#### Activate the environment
+```
+poetry shell
+```
 
-### 3. Configure environment variables
+### 2. Configure environment variables
 
-Copy the example file
+Create a local ```.env``` file from the template:
 ``` bash
 cp .env.example .env
 ```
@@ -154,6 +146,17 @@ OPENAI_API_KEY
 POSTGRES_URI
 DBT_PROJECT_PATH
 ```
+
+Explanation
+```
+| Variable         | Purpose                                             |
+| ---------------- | --------------------------------------------------- |
+| OPENAI_API_KEY   | authenticates the LLM used by the agent             |
+| POSTGRES_URI     | connection string for the warehouse                 |
+| DBT_PROJECT_PATH | local path to the dbt project the agent will modify |
+
+```
+The ```.env``` file contains local configuration and secrets and is not committed to the repository.
 
 ---
 
@@ -173,7 +176,7 @@ python -m app.cli.baseline_agent_chat_cli
 | ------------- | ------------------------------------ |
 | warehouse_map | inspect schemas, tables, and columns |
 
-
+<br>
 ### dbt read tools
 | Tool                   | Purpose                    |
 | ---------------------- | -------------------------- |
@@ -182,7 +185,7 @@ python -m app.cli.baseline_agent_chat_cli
 | get_dbt_model_context  | inspect model lineage      |
 | get_dbt_source_context | inspect source definitions |
 
-
+<br>
 ### dbt edit tools
 | Tool                      | Purpose                                  |
 | ------------------------- | ---------------------------------------- |
@@ -191,21 +194,21 @@ python -m app.cli.baseline_agent_chat_cli
 | preview_dbt_file_creation | preview new model creation               |
 | create_dbt_file           | create new dbt models and folders        |
 
-
+<br>
 ### dbt execution tools
 | Tool            | Purpose                  |
 | --------------- | ------------------------ |
 | run_dbt_compile | validate SQL compilation |
 | run_dbt_build   | build dbt models         |
 
-
+<br>
 ### safety tools
 | Tool                  | Purpose                  |
 | --------------------- | ------------------------ |
 | get_dbt_git_status    | inspect repository state |
 | can_apply_dbt_changes | verify safe branch       |
 
-
+<br>
 ### optional tools
 | Tool                    | Purpose                      |
 | ----------------------- | ---------------------------- |

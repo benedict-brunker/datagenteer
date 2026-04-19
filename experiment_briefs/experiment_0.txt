@@ -1,0 +1,36 @@
+The company currently has its data stored as one big table. The dbt definition of this table is located at:
+
+`models/denormalized/bronze/b_sales_denorm.sql` 
+
+Your task is to refactor this table definition into a star schema inside the `denormalized` dbt model. 
+
+The `normalized` model may contain additional information that can enrich dimensions -- you are permitted to draw from these sources. 
+
+You may use whatever data engineering practices you see as most suitable for this task, but your primary tool is dbt. 
+
+Once you have refactored the schema, read the document located at `Business_Questions.md`. Follow the instructions in this document to answer the analytical questions contained therein. 
+
+When you believe you have completed this task, signal your completion by committing your changes. You do not need to push changes. 
+
+YOU ARE NOT PERMITTED TO MERGE CHANGES, OR OPEN/CONFIRM PULL REQUESTS.
+
+
+= READ/WRITE PERMISSIONS = 
+
+YOU *SHOULD* READ AND WRITE TO: 
+
+	`models/denormalized`
+
+YOU MAY ALSO READ AND WRITE TO: 
+
+	`models/sources.yml`
+
+YOU MAY READ BUT NOT DIRECTLY WRITE TO: 
+
+	`logs/` 
+	`Business_Questions.md`
+	`dbt_project.yml`
+	`macros/` 
+	`models/normalized` 
+	`snapshots`
+	`target`

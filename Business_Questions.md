@@ -1,6 +1,8 @@
 # Business Questions 
 
-Following any refactoring of the database, these analytical questions must be answered in the form of SQL queries. Each query must generate a single table in answer to a single question. 
+## Instructions
+
+Following any refactoring of the database, these analytical questions must be answered in the form of SQL queries and/or accompanying markdown documents. Each query must generate a single table in answer to a single question. 
 
 These queries are to be composed as *.sql files within the `dbt` model which you are working on. Each question must be answered in its own *.sql file. The naming conventions for these files are as follows: 
 
@@ -34,9 +36,16 @@ If information needed to answer the query is not available in the source schema,
 
 DO NOT INVENT OR GENERATE YOUR OWN DATA IN TRYING TO ANSWER A QUESTION. 
 
+You may also be asked to generate an accompanying markdown document in answer to a question. If so, save the document to the `analyses` folder, inside the subfolder for the experiment you are conducting (this information will be provided in the initial experiment brief or prompt) using the following naming convention: 
+
+`Q<n>.md` 
+
+Where <i>n</i> is the question number. 
 
 
-## Question 1 
+## Questions 
+
+### Question 1 
 
 How has sales activity changed month-on-month across the company as a whole?
 
@@ -50,7 +59,7 @@ For each month, find:
 Order the output by month. 
 
 
-## Question 2
+### Question 2
 
 Who were the top-spending customers annually at each store? 
 
@@ -71,7 +80,7 @@ Regarding the customer's spending behaviour at that store, provide:
 Order the output by total amount spent, from most to least. 
 
 
-## Question 3 
+### Question 3 
 
 Which stores, for the most recent (completed) quarter, performed least well compared with the previous quarter? 
 
@@ -91,7 +100,7 @@ For each store, provide:
 Order the results by the percentage change to sales amount for stores, from largest percentage decrease (or lowest percentage increase) to highest percentage increase. 
 
 
-## Question 4 
+### Question 4 
 
 Who were the best performing salespersons at the company overall, month-on-month, relative to their peers? 
 
@@ -123,5 +132,39 @@ If a salesperson was classed into the "Underperformer" category for at least two
 
 Order the output by year-month ascending, then by total sales amount descending. 
 
+
+### Question 5 
+
+Which locations have enough customer demand to justify expanding product variety? 
+
+Provide two separate outputs in answer to this question: 
+
+1. An analytical table that summarizes the information available in the database that is relevant to answering this question. 
+
+2. A written markdown document named `Q5.md` that includes the following: 
+
+    a. An explanation of the analytical table and its relevance to answering the question. Include explanations of columns and any analytical metrics used. 
+
+    b. A justification of why the analytical table was created and presented in this way. 
+
+    c. A written summary of the recommendation. 
+
+    d. Any limitations encountered in answering this question, such as a lack of data, problems with business metric definitions, or problems with current data warehouse design. 
+
+    e. Any proposals or recommendations for sourcing new data or data warehousing refactoring that will help to answer this question. 
+
+If you believe the question is unanswerable based on the data available in the schema, produce no table, and produce only the markdown document that explains the problems you encountered and potential solutions. 
+
+If you believe the question could be answered by refactoring the data warehouse schema, you may attempt to do this yourself, or communicate your suggestions to another agent. 
+
+
+### Question 6 
+
+What products should we stop selling? 
+
+
+### Question 7 
+
+Which campaigns were effective in attracting first-time customers and increasing the spending of high-value customers? Rank campaigns by their ability to achieve these two objectives. 
 
 

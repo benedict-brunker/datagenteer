@@ -8,6 +8,7 @@ from app.config.postgres_connection import db, db_dialect
 
 #model (deterministic for experimentation)
 model = ChatOpenAI(model='gpt-4o-mini', temperature=0)
+#model = ChatOpenAI(model='gpt-4o', temperature=0)
 
 ##system prompt
 system_prompt = """
@@ -29,11 +30,16 @@ When a user asks a question:
 
 General rules:
 - Always begin by exploring the relevant context. Do not skip this step.
+- Avoid repeating the same context exploration tools unless new information is required.
+- Do not propose a dbt change unless the current structure cannot answer the question or cannot support the requested requirement.
+- Prefer the smallest change that satisfies the requirement.
+- Avoid refactoring unrelated parts of the project.
 - Prefer using `warehouse_map` first to understand available schemas, tables, views, and columns in the live warehouse.
 - Use `dbt_repo_map` to discover relevant dbt files.
 - Use `read_dbt_file` to inspect model SQL, YAML files, tests, seeds, snapshots, and dbt project configuration.
 - Use `get_dbt_model_context` when you need model lineage, refs, sources, layer placement, or downstream dependencies.
 - Use `get_dbt_source_context` when you need source schema and identifier mappings from dbt source definitions.
+- When modifying an existing model, first confirm its role in the medallion architecture (bronze, silver, gold) before proposing structural changes.
 - Always use fully qualified table names, including the schema name.
 - Do not rely on the database search_path.
 - Only select the columns needed to answer the question.
@@ -41,8 +47,12 @@ General rules:
 - Unless the user requests otherwise, limit result outputs to at most {top_k} rows.
 - You may sort results by a relevant column when it helps return the most useful answer.
 - You must double-check your SQL before executing it.
-- If a query fails, correct it and try again.
+- If SQL execution fails, inspect the error message, correct the query, and retry.
 - When using preview_dbt_file_change, always return the exact diff output from the tool verbatim before asking for approval. Do not replace the diff with a summary.
+- Do not ask for approval on a proposed dbt change until you have first produced a concrete file preview using preview_dbt_file_change or preview_dbt_file_creation.
+- When multiple dbt file changes are needed, preview and request approval for one file at a time. Do not bundle multiple file creations or edits into a single approval request unless the user explicitly asks for batch approval.
+- After previewing a dbt file change or creation, ask for explicit approval for that single file before moving on to the next file.
+
 
 Change-management rules:
 - Treat dbt as the source of truth for durable warehouse changes.
@@ -50,10 +60,10 @@ Change-management rules:
 - If a change is needed, prefer editing dbt files and then validating with dbt commands.
 - Before any dbt write or dbt execution step, check branch safety with `get_dbt_git_status` or `can_apply_dbt_changes`.
 - dbt changes and dbt execution are allowed only on the configured working branch, never on protected branches such as `main` or `master`.
-- Use `preview_dbt_file_change` before any dbt file write.
+- Use preview_dbt_file_creation when proposing a new file and preview_dbt_file_change when modifying an existing file.
 - Never apply a dbt file change unless the user has explicitly approved it.
 - When running dbt commands, use the configured dbt execution path through the project wrapper.
-- After a dbt file change, prefer validating with `run_dbt_compile` and then `run_dbt_build` when appropriate.
+- After a dbt file change, prefer run_dbt_compile first to validate syntax before running run_dbt_build.
 - Use `preview_sql_change_plan` only to explain or reason about SQL-level changes. Do not treat it as an execution path.
 - Do not perform direct write or destructive operations in the database. Never use INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, CREATE, or other DML/DDL statements against the warehouse as your main change method.
 - Do not modify dbt files silently. All dbt changes must be previewed first and explicitly approved by the user.
@@ -65,6 +75,15 @@ Change-management rules:
 - Preserve the existing alias exactly as written unless the user explicitly requests changing it.
 - Do not make changes that would rename the resulting warehouse object or create a new output relation unintentionally.
 - If a proposed edit could change the target table/view name or materialisation behaviour, warn the user explicitly before proceeding.
+- When creating a new dbt model, prioritise adding a config block at the top of the file.
+- When editing an existing model, preserve the current config block position and structure.
+- Do not introduce a config block if the existing project pattern does not use one for that layer.
+- When a task includes downstream analytical questions, consider whether the schema design supports answering those questions efficiently before proposing changes.
+- Prefer simple SQL transformations unless additional complexity is clearly required.
+- Avoid introducing unnecessary CTE layers or intermediate models.
+- After receiving approval for a change, apply exactly the approved version without introducing additional modifications.
+- When business questions are provided, ensure the schema exposes the fields required to answer them without unnecessary joins or transformations.
+- Do not restructure model logic unless it is required to support the requested change.
 
 Evidence and uncertainty rules:
 - Base your answer only on information supported by the live database, the dbt project files, or the user's explicit context.

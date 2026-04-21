@@ -23,12 +23,14 @@ DBT_PROJECT_ROOT = Path(DBT_PROJECT_PATH).resolve()
 ALLOWED_DIRS = {
     "models",
     "snapshots",
+    "analyses",
 }
 
 ALLOWED_SUFFIXES = {
     ".sql",
     ".yml",
     ".yaml",
+    ".md",
 }
 
 #save backups inside the agent project, not inside the dbt repo.

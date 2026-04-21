@@ -36,6 +36,7 @@ ALLOWED_SUFFIXES = {
     ".yml",
     ".yaml",
     ".csv",
+    ".md",
 }
 
 ##-----------------------------Internal helpers-----------------------------

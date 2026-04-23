@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+large output/log folders
+dbt target/
+temp files

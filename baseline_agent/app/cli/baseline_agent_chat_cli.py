@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 from langchain_core.messages import HumanMessage, AIMessage, BaseMessage, ToolMessage
 
 ##core dbt tools and session metrics
-from app.tools.core.dbt_edit_tools import apply_dbt_file_change
+from app.tools.core.dbt_edit_tools import apply_dbt_file_change, create_dbt_file
 from app.tools.core.dbt_run_tools import run_dbt_compile, run_dbt_build
 from app.metrics import start_metrics_session, get_metrics_session, end_metrics_session
 
@@ -271,6 +271,7 @@ def response_requires_approval(text: str) -> bool:
         "would you like me to proceed",
         "please confirm if you would like me to run",
         "please confirm if you would like me to proceed",
+        "please confirm if you approve",
     ]
 
     return any(marker in lowered for marker in approval_markers)
@@ -389,7 +390,7 @@ def stream_agent_response(messages: List[BaseMessage]) -> Dict[str, Any]:
                 # If the agent requested a preview of a dbt file change,
                 ##capture the target file and proposed content so the CLI
                 ##can later store a pending approval action.
-                if tool_name == "preview_dbt_file_change":
+                if tool_name in {"preview_dbt_file_change", "preview_dbt_file_creation"}:
                     if metrics_session:
                         metrics_session.record_proposal_iteration()
 
@@ -406,6 +407,11 @@ def stream_agent_response(messages: List[BaseMessage]) -> Dict[str, Any]:
                 captured_relative_path
                 and "--- before/" in tool_output
                 and "+++ after/" in tool_output
+            ):
+                captured_preview_diff = tool_output
+            elif (
+                captured_relative_path
+                and "=== DBT FILE CREATION PREVIEW ===" in tool_output
             ):
                 captured_preview_diff = tool_output
 
@@ -468,7 +474,7 @@ def process_normal_user_turn(
         # Command-execution approval:
         ##store the inferred command name and arguments so the CLI can
         ##execute the approved command later without re-inferring it
-        elif command_info:
+        elif command_info and command_info.get("command_name"):
             session_state.pending_approval = PendingApproval(
                 approval_type="command_execution",
                 request_summary=command_info["request_summary"],
@@ -481,18 +487,17 @@ def process_normal_user_turn(
         ##approval was requested, but the command details could not be
         ##safely inferred from the current turn
         else:
-            session_state.pending_approval = PendingApproval(
-                approval_type="command_execution",
-                request_summary="Pending approval for a command-like action, but command details could not be inferred.",
-                original_user_request=user_input,
-            )
+            print("\n[CLI] Approval-like language detected, but no concrete pending action was staged.")
+            print("[CLI] No pending approval recorded.")
+            session_state.pending_approval = None
 
-        ##start human-review timing once the session enters an approval state
-        metrics_session = get_metrics_session()
-        if metrics_session:
-            metrics_session.start_human_review(reason="pending_approval")
+        if session_state.pending_approval is not None:
+            ##start human-review timing once the session enters an approval state
+            metrics_session = get_metrics_session()
+            if metrics_session:
+                metrics_session.start_human_review(reason="pending_approval")
 
-        print("\n[CLI] Pending approval recorded. Type 'approve' or 'reject'.")
+            print("\n[CLI] Pending approval recorded. Type 'approve' or 'reject'.")
     else:
         print("\n[DEBUG] No approval marker detected in the agent response.")
 
@@ -574,6 +579,20 @@ def process_approval_turn(
             metrics_session.end_human_review(outcome="approved")
             metrics_session.record_approval()
 
+        ##safety check for malformed command approvals:
+        ##if the command metadata is incomplete, do not continue
+        if pending.approval_type == "command_execution" and not pending.command_name:
+            session_state.pending_approval = None
+            session_state.final_task_status = "command_failed"
+
+            error_text = "Error: pending command approval is missing a command name."
+            print(f"\nAgent > {error_text}")
+            session_state.messages.append(AIMessage(content=error_text))
+
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Approval attempt saved to: {save_path}")
+            return
+
         ##run the stored dbt command directly after explicit approval
         if pending.approval_type == "command_execution":
             approval_message = (
@@ -632,19 +651,35 @@ def process_approval_turn(
         )
         session_state.messages.append(HumanMessage(content=approval_message))
 
-        print("\n[CLI] Applying the stored approved change directly...")
+        is_creation_preview = "=== DBT FILE CREATION PREVIEW ===" in pending.preview_diff
 
-        ##apply the approved file change
-        if metrics_session:
-            metrics_session.record_tool_execution("apply_dbt_file_change")
+        if is_creation_preview:
+            print("\n[CLI] Creating the approved file directly...")
 
-        apply_result = apply_dbt_file_change.invoke(
-            {
-                "relative_path": pending.relative_path,
-                "new_content": pending.new_content,
-                "approved": True,
-            }
-        )
+            if metrics_session:
+                metrics_session.record_tool_execution("create_dbt_file")
+
+            apply_result = create_dbt_file.invoke(
+                {
+                    "relative_path": pending.relative_path,
+                    "new_content": pending.new_content,
+                    "approved": True,
+                }
+            )
+        else:
+            print("\n[CLI] Applying the stored approved change directly...")
+
+            ##apply the approved file change
+            if metrics_session:
+                metrics_session.record_tool_execution("apply_dbt_file_change")
+
+            apply_result = apply_dbt_file_change.invoke(
+                {
+                    "relative_path": pending.relative_path,
+                    "new_content": pending.new_content,
+                    "approved": True,
+                }
+            )
             
 
         print(f"\nAgent > {apply_result}")
@@ -819,8 +854,32 @@ def run_cli() -> int:
             )
 
         # Error path: store the failure in history
+        except KeyboardInterrupt:
+            error_text = (
+                "Request interrupted. The model request may have been waiting on a retry "
+                "after a rate-limit response."
+            )
+            print(f"\nAgent > {error_text}")
+
+            session_state.final_task_status = "abandoned"
+
+            session_state.messages.append(HumanMessage(content=user_input))
+            session_state.messages.append(AIMessage(content=error_text))
+
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Session history saved to: {save_path}")
+
         except Exception as exc:
-            error_text = f"An error occurred while processing the request: {exc}"
+            exc_text = str(exc)
+
+            if "429" in exc_text or "Too Many Requests" in exc_text:
+                error_text = (
+                    "Rate limit reached while calling the model API. "
+                    "Please wait a moment and try again."
+                )
+            else:
+                error_text = f"An error occurred while processing the request: {exc}"
+
             print(f"\nAgent > {error_text}")
 
             session_state.final_task_status = "error"

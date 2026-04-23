@@ -36,7 +36,8 @@ def _discover_project_schemas() -> List[str]:
     #Exact schema names to include
     exact_names = [
         "bronze_denormalized",
-        "bronze_normalized"
+        "bronze_normalized",
+        "agt_abg"
     ]
 
     #Prefix-based schema families to include

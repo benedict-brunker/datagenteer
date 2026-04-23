@@ -11,7 +11,14 @@ from typing import Dict, List, Optional
 
 #estimated API pricing per 1M tokens. This is manual entry, it should be checked and updated as needed when models or pricing change.
 MODEL_PRICING = {
-    "gpt-4o-mini": {"prompt": 0.15, "completion": 0.60},
+    "gpt-4o": {
+        "prompt": 5.00,
+        "completion": 15.00,
+    },
+    "gpt-4o-mini": {
+        "prompt": 0.15,
+        "completion": 0.60,
+    },
 }
 
 
@@ -118,8 +125,11 @@ class BaselineSessionMetrics:
 
         pricing = MODEL_PRICING.get(model_name)
 
-        if pricing is None and model_name.startswith("gpt-4o-mini"):
-            pricing = MODEL_PRICING.get("gpt-4o-mini")
+        if pricing is None:
+            if model_name.startswith("gpt-4o-mini"):
+                pricing = MODEL_PRICING.get("gpt-4o-mini")
+            elif model_name.startswith("gpt-4o"):
+                pricing = MODEL_PRICING.get("gpt-4o")
 
         if pricing:
             cost = (

@@ -45,3 +45,6 @@ dbt_packages/
 outputs/
 outputs/backups/
 outputs/logs/
+
+# Temp 
+~$*

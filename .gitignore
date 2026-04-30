@@ -1,4 +1,6 @@
+# Repo copies included for reference
 retail_dbt_agentic/
+retail_dbt_robotic/ 
 iLab_Project6/
 
 *.csv
@@ -22,10 +24,12 @@ __pycache__/
 
 # Secrets / local config
 .env
+*.env
 .env.*
 !.env.example
 .pypirc
 poetry.toml
+CLAUDE.md
 
 # Data
 /data/

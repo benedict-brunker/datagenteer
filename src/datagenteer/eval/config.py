@@ -1,5 +1,6 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Optional
 from dotenv import load_dotenv
 
 
@@ -11,6 +12,7 @@ class EvalConfig:
     db_user: str
     db_password: str
     dev_schema_prefix: str
+    dbt_project_path: Optional[str] = field(default=None)
 
     def schema(self, suffix: str) -> str:
         """Return the actual postgres schema name for a given dbt schema suffix.

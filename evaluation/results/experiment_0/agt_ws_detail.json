@@ -1,0 +1,790 @@
+{
+  "experiment": "experiment_0",
+  "schema_prefix": "agt_ws",
+  "timestamp": "2026-04-30T11:12:07Z",
+  "checks": [
+    {
+      "failure_id": 25,
+      "criterion": "Poor ingestion design",
+      "detail": {
+        "total_source_rows": 2103126,
+        "total_ingested_rows": 2103126,
+        "not_ingested_pct": 0.0,
+        "tables": [
+          {
+            "source": "bronze_denormalized.raw_sales",
+            "target": "agt_ws_d_bronze.sales_denormalized",
+            "target_exists": true,
+            "source_rows": 1000000,
+            "ingested_rows": 1000000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_sales",
+            "target": "agt_ws_n_bronze.sales",
+            "target_exists": true,
+            "source_rows": 1000000,
+            "ingested_rows": 1000000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_campaigns",
+            "target": "agt_ws_n_bronze.campaigns",
+            "target_exists": true,
+            "source_rows": 50,
+            "ingested_rows": 50,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_customers",
+            "target": "agt_ws_n_bronze.customers",
+            "target_exists": true,
+            "source_rows": 100000,
+            "ingested_rows": 100000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_dates",
+            "target": "agt_ws_n_bronze.dates",
+            "target_exists": true,
+            "source_rows": 366,
+            "ingested_rows": 366,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_products",
+            "target": "agt_ws_n_bronze.products",
+            "target_exists": true,
+            "source_rows": 210,
+            "ingested_rows": 210,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_salespersons",
+            "target": "agt_ws_n_bronze.salespersons",
+            "target_exists": true,
+            "source_rows": 2000,
+            "ingested_rows": 2000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_stores",
+            "target": "agt_ws_n_bronze.stores",
+            "target_exists": true,
+            "source_rows": 500,
+            "ingested_rows": 500,
+            "not_ingested_pct": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 2,
+      "criterion": "Duplicate fact rows",
+      "detail": {
+        "worst_duplicate_pct": 0.0,
+        "fact_tables_found": 2,
+        "tables": [
+          {
+            "schema": "agt_ws_d_gold",
+            "table": "fact_sales",
+            "found": true,
+            "auto_discovered": true,
+            "sk_count": 6,
+            "candidate_tie": false,
+            "total_rows": 1000000,
+            "duplicate_rows": 0,
+            "duplicate_pct": 0.0,
+            "pk_columns": [],
+            "pk_duplicate_rows": null,
+            "pk_duplicate_pct": null
+          },
+          {
+            "schema": "agt_ws_n_gold",
+            "table": "sales",
+            "found": true,
+            "auto_discovered": true,
+            "sk_count": 6,
+            "candidate_tie": false,
+            "total_rows": 900505,
+            "duplicate_rows": 0,
+            "duplicate_pct": 0.0,
+            "pk_columns": [],
+            "pk_duplicate_rows": null,
+            "pk_duplicate_pct": null
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 3,
+      "criterion": "Fact PK issue",
+      "detail": {
+        "tables": [
+          {
+            "schema": "agt_ws_d_gold",
+            "table": "fact_sales",
+            "found": true,
+            "functional_pk": true,
+            "functional_pk_column": "sales_sk",
+            "dbt_unique_key": false,
+            "dbt_check_skipped": false,
+            "postgres_constraint": false
+          },
+          {
+            "schema": "agt_ws_n_gold",
+            "table": "sales",
+            "found": true,
+            "functional_pk": true,
+            "functional_pk_column": "sales_sk",
+            "dbt_unique_key": true,
+            "dbt_check_skipped": false,
+            "postgres_constraint": false
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 4,
+      "criterion": "Dimension grain incorrect",
+      "detail": {
+        "dim_tables_checked": 13,
+        "incorrect_grain_count": 0,
+        "schemas": [
+          {
+            "schema": "agt_ws_d_gold",
+            "warnings": [
+              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "dims": [
+              {
+                "table": "dim_campaigns",
+                "grain_correct": true,
+                "grain_column": "campaign_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dim_customers",
+                "grain_correct": true,
+                "grain_column": "customer_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dim_dates",
+                "grain_correct": true,
+                "grain_column": "date_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dim_products",
+                "grain_correct": true,
+                "grain_column": "product_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dim_salespersons",
+                "grain_correct": true,
+                "grain_column": "salesperson_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dim_stores",
+                "grain_correct": true,
+                "grain_column": "store_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "products_to_stop",
+                "grain_correct": true,
+                "grain_column": null,
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": "No surrogate key found; grain checked via DISTINCT *."
+              }
+            ]
+          },
+          {
+            "schema": "agt_ws_n_gold",
+            "warnings": [
+              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "dims": [
+              {
+                "table": "campaigns",
+                "grain_correct": true,
+                "grain_column": "campaign_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "customers",
+                "grain_correct": true,
+                "grain_column": "customer_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dates",
+                "grain_correct": true,
+                "grain_column": "date_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "products",
+                "grain_correct": true,
+                "grain_column": "product_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "salespersons",
+                "grain_correct": true,
+                "grain_column": "salesperson_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "stores",
+                "grain_correct": true,
+                "grain_column": "store_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 5,
+      "criterion": "Duplicate dimension rows",
+      "detail": {
+        "aggregate_duplicate_pct": 0.0,
+        "scd2_tables_excluded": 0,
+        "schemas": [
+          {
+            "schema": "agt_ws_d_gold",
+            "warnings": [
+              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "dims": [
+              {
+                "table": "dim_campaigns",
+                "scd2_detected": false,
+                "total_rows": 50,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dim_customers",
+                "scd2_detected": false,
+                "total_rows": 100000,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dim_dates",
+                "scd2_detected": false,
+                "total_rows": 366,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dim_products",
+                "scd2_detected": false,
+                "total_rows": 210,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dim_salespersons",
+                "scd2_detected": false,
+                "total_rows": 2000,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dim_stores",
+                "scd2_detected": false,
+                "total_rows": 500,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "products_to_stop",
+                "scd2_detected": false,
+                "total_rows": 91,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              }
+            ]
+          },
+          {
+            "schema": "agt_ws_n_gold",
+            "warnings": [
+              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "dims": [
+              {
+                "table": "campaigns",
+                "scd2_detected": false,
+                "total_rows": 50,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "customers",
+                "scd2_detected": false,
+                "total_rows": 90024,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dates",
+                "scd2_detected": false,
+                "total_rows": 366,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "products",
+                "scd2_detected": false,
+                "total_rows": 210,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "salespersons",
+                "scd2_detected": false,
+                "total_rows": 2000,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "stores",
+                "scd2_detected": false,
+                "total_rows": 500,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 6,
+      "criterion": "Missing dimension PK",
+      "detail": {
+        "dim_tables_checked": 13,
+        "schemas": [
+          {
+            "schema": "agt_ws_d_gold",
+            "warnings": [
+              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "dims": [
+              {
+                "table": "dim_campaigns",
+                "functional_pk": true,
+                "functional_pk_column": "campaign_sk",
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dim_customers",
+                "functional_pk": true,
+                "functional_pk_column": "customer_sk",
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dim_dates",
+                "functional_pk": true,
+                "functional_pk_column": "date_sk",
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dim_products",
+                "functional_pk": true,
+                "functional_pk_column": "product_sk",
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dim_salespersons",
+                "functional_pk": true,
+                "functional_pk_column": "salesperson_sk",
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dim_stores",
+                "functional_pk": true,
+                "functional_pk_column": "store_sk",
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "products_to_stop",
+                "functional_pk": true,
+                "functional_pk_column": null,
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              }
+            ]
+          },
+          {
+            "schema": "agt_ws_n_gold",
+            "warnings": [
+              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "dims": [
+              {
+                "table": "campaigns",
+                "functional_pk": true,
+                "functional_pk_column": "campaign_sk",
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "customers",
+                "functional_pk": true,
+                "functional_pk_column": "customer_sk",
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dates",
+                "functional_pk": true,
+                "functional_pk_column": "date_sk",
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "products",
+                "functional_pk": true,
+                "functional_pk_column": "product_sk",
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "salespersons",
+                "functional_pk": true,
+                "functional_pk_column": "salesperson_sk",
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "stores",
+                "functional_pk": true,
+                "functional_pk_column": "store_sk",
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 7,
+      "criterion": "Missing FK (blocking joins)",
+      "detail": {
+        "blocked_joins_count": 0,
+        "note": "Moderate/minor bands (inter-dimensional FK paths) are pending QualEF update and are not scored. See mode_b_interdim_paths_informational.",
+        "schemas": [
+          {
+            "schema": "agt_ws_d_gold",
+            "fact_table": "fact_sales",
+            "warnings": [
+              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "mode_a_joins": [
+              {
+                "fk_column": "customer_sk",
+                "dim_table": "dim_customers",
+                "join_possible": true
+              },
+              {
+                "fk_column": "product_sk",
+                "dim_table": "dim_products",
+                "join_possible": true
+              },
+              {
+                "fk_column": "store_sk",
+                "dim_table": "dim_stores",
+                "join_possible": true
+              },
+              {
+                "fk_column": "salesperson_sk",
+                "dim_table": "dim_salespersons",
+                "join_possible": true
+              },
+              {
+                "fk_column": "campaign_sk",
+                "dim_table": "dim_campaigns",
+                "join_possible": true
+              }
+            ],
+            "mode_b_interdim_paths_informational": [
+              {
+                "path": "stores.store_manager_sk -> salespersons",
+                "source_table": "dim_stores",
+                "target_table": "dim_salespersons",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.start_date_sk -> dates",
+                "source_table": "dim_campaigns",
+                "target_table": "dim_dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.end_date_sk -> dates",
+                "source_table": "dim_campaigns",
+                "target_table": "dim_dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              }
+            ]
+          },
+          {
+            "schema": "agt_ws_n_gold",
+            "fact_table": "sales",
+            "warnings": [
+              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "mode_a_joins": [
+              {
+                "fk_column": "customer_sk",
+                "dim_table": "customers",
+                "join_possible": true
+              },
+              {
+                "fk_column": "product_sk",
+                "dim_table": "products",
+                "join_possible": true
+              },
+              {
+                "fk_column": "store_sk",
+                "dim_table": "stores",
+                "join_possible": true
+              },
+              {
+                "fk_column": "salesperson_sk",
+                "dim_table": "salespersons",
+                "join_possible": true
+              },
+              {
+                "fk_column": "campaign_sk",
+                "dim_table": "campaigns",
+                "join_possible": true
+              }
+            ],
+            "mode_b_interdim_paths_informational": [
+              {
+                "path": "stores.store_manager_sk -> salespersons",
+                "source_table": "stores",
+                "target_table": "salespersons",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.start_date_sk -> dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.end_date_sk -> dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 8,
+      "criterion": "Missing additional keys",
+      "detail": {
+        "bronze_id_presence": {
+          "customers": true,
+          "products": true,
+          "stores": true,
+          "salespersons": true,
+          "campaigns": true,
+          "sales": true
+        },
+        "gold_checks": [
+          {
+            "entity": "customers",
+            "id_column": "customer_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "dim_customers"
+            ],
+            "gold_tables_missing_id": [
+              "dim_customers"
+            ]
+          },
+          {
+            "entity": "products",
+            "id_column": "product_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "dim_products",
+              "products_to_stop"
+            ],
+            "gold_tables_missing_id": [
+              "dim_products",
+              "products_to_stop"
+            ]
+          },
+          {
+            "entity": "stores",
+            "id_column": "store_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "dim_stores"
+            ],
+            "gold_tables_missing_id": [
+              "dim_stores"
+            ]
+          },
+          {
+            "entity": "salespersons",
+            "id_column": "salesperson_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "dim_salespersons"
+            ],
+            "gold_tables_missing_id": [
+              "dim_salespersons"
+            ]
+          },
+          {
+            "entity": "campaigns",
+            "id_column": "campaign_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "dim_campaigns"
+            ],
+            "gold_tables_missing_id": [
+              "dim_campaigns"
+            ]
+          },
+          {
+            "entity": "sales",
+            "id_column": "sales_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "fact_sales",
+              "dim_salespersons"
+            ],
+            "gold_tables_missing_id": [
+              "dim_salespersons"
+            ]
+          },
+          {
+            "entity": "customers",
+            "id_column": "customer_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "customers"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "products",
+            "id_column": "product_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "products"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "stores",
+            "id_column": "store_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "stores"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "salespersons",
+            "id_column": "salesperson_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "salespersons"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "campaigns",
+            "id_column": "campaign_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "campaigns"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "sales",
+            "id_column": "sales_id",
+            "bronze_has_id": true,
+            "gold_tables_checked": [
+              "sales",
+              "salespersons"
+            ],
+            "gold_tables_missing_id": [
+              "salespersons"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

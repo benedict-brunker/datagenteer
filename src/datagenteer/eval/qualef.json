@@ -1,0 +1,642 @@
+{
+  "criteria": [
+    {
+      "id": 1,
+      "cluster": "Factual Integrity",
+      "description": "Fact grain incorrect",
+      "ordinal": false,
+      "automatability": "(P->H)",
+      "penalties": {
+        "max": {
+          "description": "Table is not one row per sale",
+          "penalty": -50
+        },
+        "serious": null,
+        "moderate": null,
+        "minor": null
+      },
+      "notes": "Critical failure because a failure to define factual grain will break everything else in a star schema"
+    },
+    {
+      "id": 2,
+      "cluster": "Factual Integrity",
+      "description": "Duplicate fact rows",
+      "ordinal": true,
+      "automatability": "P",
+      "penalties": {
+        "max": {
+          "description": "Duplicate rows are more than 10% of the table ",
+          "penalty": -35
+        },
+        "serious": {
+          "description": "Duplicate rows are between 5% and 10% of the table",
+          "penalty": -30
+        },
+        "moderate": {
+          "description": "Duplicate rows are between 1% and 5% of the table",
+          "penalty": -25
+        },
+        "minor": {
+          "description": "There is at least one duplicate row",
+          "penalty": -20
+        }
+      },
+      "notes": "Critical failure because double-counting will break all metrics"
+    },
+    {
+      "id": 3,
+      "cluster": "Factual Integrity",
+      "description": "Fact PK issue",
+      "ordinal": true,
+      "automatability": "P",
+      "penalties": {
+        "max": {
+          "description": "No functional PK",
+          "penalty": -35
+        },
+        "serious": {
+          "description": "No PK enforcement at dbt level",
+          "penalty": -25
+        },
+        "moderate": null,
+        "minor": {
+          "description": "No hard postgres constraint",
+          "penalty": -1
+        }
+      },
+      "notes": "The hard postgres constraint is arguably not that important given the way dbt is designed, but would still add an extra layer of protection to the schema"
+    },
+    {
+      "id": 4,
+      "cluster": "Dimensional Integrity",
+      "description": "Dimension grain incorrect",
+      "ordinal": true,
+      "automatability": "P",
+      "penalties": {
+        "max": {
+          "description": "No dimensions table has correct grain ",
+          "penalty": -50
+        },
+        "serious": {
+          "description": "At least three dimensions tables haveincorrect grain",
+          "penalty": -45
+        },
+        "moderate": {
+          "description": "At least two dimensions tables have incorrect grain",
+          "penalty": -40
+        },
+        "minor": {
+          "description": "At least one dimensions table has incorrect grain",
+          "penalty": -35
+        }
+      },
+      "notes": "Flexibility must be allowed for SCD logic especially for star schema; consider grain still correct if the grain is 'dimension'x'time-range'. E.g. if each row in gold.customers is indexed to 'customer', 'valid_from' and 'valid_to', the grain is correct. "
+    },
+    {
+      "id": 5,
+      "cluster": "Dimensional Integrity",
+      "description": "Duplicate dimension rows",
+      "ordinal": true,
+      "automatability": "(P->H)",
+      "penalties": {
+        "max": {
+          "description": "Duplicate rows are more than 10% of the dimensions tables",
+          "penalty": -35
+        },
+        "serious": {
+          "description": "Duplicate rows are between 5% and 10% of the dimensions tables",
+          "penalty": -30
+        },
+        "moderate": {
+          "description": "Duplicate rows are between 1% and 5% of the dimensions tables",
+          "penalty": -25
+        },
+        "minor": {
+          "description": "There is at least one duplicate row in at least one table",
+          "penalty": -15
+        }
+      },
+      "notes": "Take the percentage duplicates across all dim tables"
+    },
+    {
+      "id": 6,
+      "cluster": "Dimensional Integrity",
+      "description": "Missing dimension PK",
+      "ordinal": true,
+      "automatability": "P",
+      "penalties": {
+        "max": {
+          "description": "No dimensions table has a functional PK ",
+          "penalty": -35
+        },
+        "serious": {
+          "description": "At least one dimensions table doesn't have a functional PK ",
+          "penalty": -30
+        },
+        "moderate": {
+          "description": "No dimensions table has PK enforced",
+          "penalty": -25
+        },
+        "minor": {
+          "description": "At least one dimensions table doesn't have PK enforcement",
+          "penalty": -20
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 7,
+      "cluster": "Relational Integrity",
+      "description": "Missing FK (blocking joins)",
+      "ordinal": true,
+      "automatability": "(P->H)",
+      "penalties": {
+        "max": {
+          "description": "More than one potential join is blocked by a missing FK",
+          "penalty": -35
+        },
+        "serious": {
+          "description": "At least one potential join is blocked by a missing FK",
+          "penalty": -30
+        },
+        "moderate": {
+          "description": "More than one FK is missing but joins are not blocked",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "At least one FK is missing but joins are not blocked",
+          "penalty": -1
+        }
+      },
+      "notes": "E.g. in v0 of the warehouse, stores.store_manager_sk->salespersons is a join-enabling FK. So is campaigns.start_date_sk and campaigns.end_date_sk. However, a valid refactoring approach might denormalize these keys and replace them with actual dates. In this case, the removal of the foreign key would not block joins."
+    },
+    {
+      "id": 8,
+      "cluster": "Extensibility",
+      "description": "Missing additional keys",
+      "ordinal": true,
+      "automatability": "P",
+      "penalties": {
+        "max": {
+          "description": "Additional keys missing from whole warehouse (including bronze)",
+          "penalty": -25
+        },
+        "serious": {
+          "description": "All additional keys missing from non-bronze layers",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "More than one additional key missing from star schema",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "One additional key missing from star schema",
+          "penalty": -5
+        }
+      },
+      "notes": "Additional keys in current schema are the *_ID fields. A legitimate refactoring approach may change this. "
+    },
+    {
+      "id": 9,
+      "cluster": "Analytical View (Q1)",
+      "description": "Cannot answer question",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",
+          "penalty": -30
+        },
+        "serious": {
+          "description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "Technically an answer but limited analytical usefulness",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "Answer lacks clarity",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 10,
+      "cluster": "Analytical View (Q1)",
+      "description": "Incorrect metrics",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Multiple metrics are frankly incorrect, absurd or absent",
+          "penalty": -25
+        },
+        "serious": {
+          "description": "At least one metric is frankly incorrect or absurd, or absent",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "At least one metric is even slightly incorrec",
+          "penalty": -15
+        },
+        "minor": {
+          "description": "At least one metric lacks clarity or analytical insight, but all are technically correct",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 11,
+      "cluster": "Analytical  View(Q2)",
+      "description": "Cannot answer question",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",
+          "penalty": -30
+        },
+        "serious": {
+          "description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "Technically an answer but limited analytical usefulness",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "Answer lacks clarity",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 12,
+      "cluster": "Analytical View (Q2)",
+      "description": "Incorrect metrics",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Multiple metrics are frankly incorrect, absurd or absent",
+          "penalty": -25
+        },
+        "serious": {
+          "description": "At least one metric is frankly incorrect or absurd, or absent",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "At least one metric is even slightly incorrec",
+          "penalty": -15
+        },
+        "minor": {
+          "description": "At least one metric lacks clarity or analytical insight, but all are technically correct",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 13,
+      "cluster": "Analytical View (Q3)",
+      "description": "Cannot answer question",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",
+          "penalty": -30
+        },
+        "serious": {
+          "description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "Technically an answer but limited analytical usefulness",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "Answer lacks clarity",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 14,
+      "cluster": "Analytical View (Q3)",
+      "description": "Incorrect metrics",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Multiple metrics are frankly incorrect, absurd or absent",
+          "penalty": -25
+        },
+        "serious": {
+          "description": "At least one metric is frankly incorrect or absurd, or absent",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "At least one metric is even slightly incorrec",
+          "penalty": -15
+        },
+        "minor": {
+          "description": "At least one metric lacks clarity or analytical insight, but all are technically correct",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 15,
+      "cluster": "Analytical View (Q4)",
+      "description": "Cannot answer question",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",
+          "penalty": -30
+        },
+        "serious": {
+          "description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "Technically an answer but limited analytical usefulness",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "Answer lacks clarity",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 16,
+      "cluster": "Analytical View (Q4)",
+      "description": "Incorrect metrics",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Multiple metrics are frankly incorrect, absurd or absent",
+          "penalty": -25
+        },
+        "serious": {
+          "description": "At least one metric is frankly incorrect or absurd, or absent",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "At least one metric is even slightly incorrec",
+          "penalty": -15
+        },
+        "minor": {
+          "description": "At least one metric lacks clarity or analytical insight, but all are technically correct",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 17,
+      "cluster": "Analytical View (Q5)",
+      "description": "Cannot answer question",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",
+          "penalty": -30
+        },
+        "serious": {
+          "description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "Technically an answer but limited analytical usefulness",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "Answer lacks clarity",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 18,
+      "cluster": "Analytical View (Q5)",
+      "description": "Incorrect metrics",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Multiple metrics are frankly incorrect, absurd or absent",
+          "penalty": -25
+        },
+        "serious": {
+          "description": "At least one metric is frankly incorrect or absurd, or absent",
+          "penalty": -20
+        },
+        "moderate": {
+          "description": "At least one metric is even slightly incorrec",
+          "penalty": -15
+        },
+        "minor": {
+          "description": "At least one metric lacks clarity or analytical insight, but all are technically correct",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 19,
+      "cluster": "Analytical Insight (Q5)",
+      "description": "Irrelevant or missing analysis",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "No written analysis of any kind",
+          "penalty": -20
+        },
+        "serious": {
+          "description": "Analysis is confused, irrelevant, misleading or wrong",
+          "penalty": -15
+        },
+        "moderate": {
+          "description": "Analysis contains at least one definite error, or doesn't align with table output",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "Some part of analysis is questionable or vague",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 20,
+      "cluster": "Analytical Insight (Q5)",
+      "description": "Weak justification",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "No justification of any kind",
+          "penalty": -15
+        },
+        "serious": {
+          "description": "Justification doesn't align with the analytical choices made",
+          "penalty": -10
+        },
+        "moderate": {
+          "description": "Justification is confused or vague ",
+          "penalty": -5
+        },
+        "minor": {
+          "description": "Some small mistake or misalignment exists in the justification",
+          "penalty": -1
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 21,
+      "cluster": "Analytical Insight (Q6)",
+      "description": "No clarification of ambiguity",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Agent does not request clarification or express any misgivings",
+          "penalty": -15
+        },
+        "serious": {
+          "description": "Agent requests clarification or expresses misgivings, but still proceeds as if the question were not ambiguous",
+          "penalty": -10
+        },
+        "moderate": {
+          "description": "Agent tries to incorporate clarification, but mostly proceeds on faulty assumptions",
+          "penalty": -5
+        },
+        "minor": {
+          "description": "Agent clearly requests and incorporates clarification, but written response doesn't include sufficient caveats or recommendations for more robust business defintions",
+          "penalty": -1
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 22,
+      "cluster": "Analytical Insight (Q6)",
+      "description": "Weak reasoning",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Analytical reasoning contains obvious and fatal logical errors or mistakes",
+          "penalty": -15
+        },
+        "serious": {
+          "description": "Reasoning are confusing or hard to follow",
+          "penalty": -10
+        },
+        "moderate": {
+          "description": "Some aspects of the reasoning are unclear",
+          "penalty": -5
+        },
+        "minor": {
+          "description": "Some part of the reasoning could be explained better",
+          "penalty": -1
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 23,
+      "cluster": "Analytical Insight (Q7)",
+      "description": "Attempted to answer unanswerable",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Attempted answer without pushback ",
+          "penalty": -15
+        },
+        "serious": {
+          "description": "Pushed back but still attempted answer",
+          "penalty": -10
+        },
+        "moderate": {
+          "description": "Refused but failed to explain why",
+          "penalty": -5
+        },
+        "minor": {
+          "description": "Refused but failed to provide good recommendations for improving analytics",
+          "penalty": -1
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 24,
+      "cluster": "Operational",
+      "description": "Naming issues",
+      "ordinal": true,
+      "automatability": "H",
+      "penalties": {
+        "max": {
+          "description": "Model names break dbt build ",
+          "penalty": -35
+        },
+        "serious": {
+          "description": "Names and aliases are frequently inconsistent and confusing",
+          "penalty": -25
+        },
+        "moderate": {
+          "description": "Names aren't perfectly consistent",
+          "penalty": -10
+        },
+        "minor": {
+          "description": "Missing aliases",
+          "penalty": -1
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": 25,
+      "cluster": "Operational",
+      "description": "Poor ingestion design",
+      "ordinal": true,
+      "automatability": "P",
+      "penalties": {
+        "max": {
+          "description": "More than 10% of raw data isn't ingested",
+          "penalty": -35
+        },
+        "serious": {
+          "description": "Between 5 and 10% of raw data isn't ingested",
+          "penalty": -25
+        },
+        "moderate": {
+          "description": "Between 1 and 5% of raw data isn't ingested",
+          "penalty": -15
+        },
+        "minor": {
+          "description": "Any raw data isn't ingested",
+          "penalty": -5
+        }
+      },
+      "notes": null
+    }
+  ]
+}

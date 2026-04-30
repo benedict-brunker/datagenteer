@@ -1,27 +1,27 @@
 """
-ID 31 — Poor ingestion design.
+ID 25 — Poor ingestion design.
 
 Checks what percentage of raw source records were ingested into the bronze layer.
 Uses the reference source-to-bronze mapping derived from the dbt project.
 
 Penalty bands:
-  > 10% not ingested  →  -35  (max)
-   5-10% not ingested →  -25  (serious)
-   1-5%  not ingested →  -15  (moderate)
-  > 0%   not ingested →   -5  (minor)
-  All ingested        →    0  (pass)
+  > 10% not ingested  ->  -35  (max)
+   5-10% not ingested ->  -25  (serious)
+   1-5%  not ingested ->  -15  (moderate)
+  > 0%   not ingested ->   -5  (minor)
+  All ingested        ->    0  (pass)
 
 Key design notes:
   - Bronze table names are the *alias* values from the dbt models, not the model
     file names (e.g. b_sales_denorm.sql has alias="sales_denormalized").
   - Source schemas (bronze_denormalized, bronze_normalized) are fixed; bronze
     target schemas are derived via config.schema().
-  - If an agent renamed or removed a bronze table, those source rows count as
-    not ingested — the evaluator grades against the reference schema.
+  - If a participant renamed or removed a bronze table, those source rows count
+    as not ingested — the evaluator grades against the reference schema.
 """
 
 from __future__ import annotations
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from ..config import EvalConfig
 from ..db import table_exists, count_rows
@@ -105,7 +105,7 @@ def run(config: EvalConfig, conn) -> CheckResult:
     severity, penalty = _score(not_ingested_pct)
 
     return CheckResult(
-        failure_id=31,
+        failure_id=25,
         criterion="Poor ingestion design",
         penalty=penalty,
         severity=severity,

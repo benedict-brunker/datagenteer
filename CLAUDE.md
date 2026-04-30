@@ -1,193 +1,178 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Working notes for Claude Code and Benedict. Focus: evaluation of experiment runs against the QualEF.
 
-## Repository overview
+## Collaboration rules
 
-This is an agentic data warehouse (DWH) evolution system. It contains two separate agent implementations that interact with a PostgreSQL warehouse via a dbt project (`retail_dbt_agentic/`):
+- **Questions are not instructions.** If Benedict asks "how robust is X?" or "what would happen if Y?", respond in conversation — do not edit code. Only write or change code when explicitly asked to implement something.
 
-- **`baseline_agent/`** — A single LangChain agent (ReAct-style) that autonomously inspects, modifies, and validates dbt models. Uses its own Poetry environment (`baseline_agent/pyproject.toml`).
-- **`multi_agent/`** — A LangGraph multi-agent system (Architect → Developer → Analyst) with human-in-the-loop approval gates. Uses the root Poetry environment (`pyproject.toml`).
-- **`src/datagenteer/eval/`** — Evaluation module for scoring agent experiment runs against the QualEF criteria (see below).
-- **`retail_dbt_agentic/`** — Reference dbt project with a medallion architecture: `normalized/` and `denormalized/` pipelines, each with bronze → silver → gold layers. Included here so the evaluator can read the reference schema. Actual experiment runs live in external repos.
-- **`evaluation/`** — `Qualitative_Evaluation_Framework_v1.xlsx` — the QualEF. The `Framework` sheet lists every scored failure condition with penalty bands and an `Automatability` column: `P` (programmatic), `H` (human judgment), `(P->H)` (program surfaces signal, human scores).
-- **`experiment_briefs/`** — Task definitions given to agents during experiments (e.g. `experiment_0.txt`). Each experiment run is housed on its own git branch of the external agent repo.
+## Project overview
 
-Both agent systems require Python `>=3.11,<3.12` and an OpenAI API key.
+This project assesses productivity gains from using agentic AI for star schema refactoring tasks. The experiment asks both an AI agent group and a human control group to extend an existing dbt warehouse by building out a denormalized star schema pipeline that does not yet exist. Outputs are scored against the Qualitative Evaluation Framework (QualEF).
 
-## Environment setup
+Two dbt repos hold the work:
+- **`retail_dbt_agentic/`** (external repo, lives at `~/DataScience/iLab/retail_dbt_agentic/`) — experimental group; each participant's run is a branch off `main`.
+- **`retail_dbt_robotic/`** — control group (human-built); same starting structure as agentic `main`. Currently copied here untracked for reference.
 
-### Multi-agent system (root)
+Both repos start from the same base state (described below). Experiment branches represent individual participants' outputs and are what the evaluator scores.
 
-```bash
-poetry install
-poetry shell
-```
+## Starting state of both dbt repos (main branch)
 
-Required `.env` at repo root:
-```
-OPENAI_API_KEY=...
-DB_URI=postgresql+psycopg2://postgres:ilab@localhost:5433/iLab
-OPENAI_MODEL_NAME=gpt-4-turbo
-```
+The normalized pipeline is fully built from the start; the denormalized pipeline is the task target:
 
-### Baseline agent
+| Pipeline | Bronze | Silver | Gold (star) | Gold (mart) |
+|---|---|---|---|---|
+| **Normalized** | 7 models (`b_*`) | 6 models (`s_dim_*`, `s_fct_sales`) | 7 models (`g_dim_*`, `g_fct_sales`) | 3 queries (`q1_n`–`q3_n`) |
+| **Denormalized** | 1 model (`b_sales_denorm`) | **none** | **none** | 2 queries (`q1_d`, `q2_d`) |
 
-```bash
-cd baseline_agent
-poetry install
-poetry shell
-```
+The task for experiment 0 is to build out the denormalized silver and gold star layers, and to extend the gold mart queries. Participants decide their own model names and aliasing approach.
 
-Required `.env` inside `baseline_agent/`:
-```
-OPENAI_API_KEY=...
-POSTGRES_URI=postgresql+psycopg://user:password@host:port/database
-DBT_PROJECT_PATH=/absolute/path/to/retail_dbt_agentic
-```
+### Schema naming
 
-### dbt project
+The macro `macros/generate_schema_name.sql` produces postgres schemas as `{target.schema}_{custom_schema_name}`. With `target.schema=agt_ws` this gives six schemas: `agt_ws_d_bronze`, `agt_ws_d_silver`, `agt_ws_d_gold`, `agt_ws_n_bronze`, `agt_ws_n_silver`, `agt_ws_n_gold`. The `target.schema` prefix is the key per-participant input for the evaluator (`EVAL_DEV_SCHEMA_PREFIX`).
 
-A `profiles.yml` must exist at `retail_dbt_agentic/` or `~/.dbt/` — it is not committed. Default target schema is `agt_ws`, port `5433`.
+Raw source schemas are fixed (not prefixed): `bronze_denormalized`, `bronze_normalized`.
 
-```bash
-cd retail_dbt_agentic
-dbt seed    # load CSV seed data
-dbt build   # build all models
-```
+### Known aliases on main branch (starting state)
 
-Note: `fact_sales_normalized.csv` and `fact_sales_denormalized.csv` are not in the repo — obtain from team shared storage.
+dbt model filenames ≠ postgres table names when `alias` is set in the model config. Starting-state aliases:
+- `b_sales_denorm.sql` → `sales_denormalized` (in `*_d_bronze`)
+- `b_sales_norm.sql` → `sales` (in `*_n_bronze`)
+- Other normalized bronze models drop the `b_` prefix: e.g. `b_campaigns.sql` → `campaigns`
+- `g_fct_sales.sql` → `sales` (in `*_n_gold`)
 
-## Running the agents
+Experiment branches will introduce additional aliases that vary by participant. Always inspect actual model files rather than assuming names.
 
-**Multi-agent CLI:**
-```bash
-python -m multi_agent.main
-```
+## Qualitative Evaluation Framework (QualEF)
 
-**Baseline agent CLI:**
-```bash
-cd baseline_agent
-python -m app.cli.baseline_agent_chat_cli
-```
+The full framework is at `evaluation/Qualitative_Evaluation_Framework_v1.xlsx` (sheets: Framework, Scoring Template, Data Dictionary). A machine-readable copy is at `src/datagenteer/eval/qualef.json`.
 
-## Running tests (baseline agent)
+### Automatability types
 
-```bash
-cd baseline_agent
-pytest app/tests/
-# Run a single test file:
-pytest app/tests/test_dbt_read_tools.py
-```
+| Code | Meaning |
+|---|---|
+| `P` | Fully programmatic |
+| `H` | Requires human or LLM judgment |
+| `(P->H)` | Programmatic check surfaces signal; human judge assigns final score |
 
-## Architecture
+### All criteria (Framework sheet)
 
-### Multi-agent graph (`multi_agent/`)
-
-The graph is assembled in `multi_agent/graph.py`. `AgentState` (defined in `multi_agent/state.py`) is the shared TypedDict that flows through every node:
-
-- `messages` — full conversation/tool-call history (LangGraph `add_messages` reducer)
-- `pending_file_changes` — file edits queued by Architect, consumed by Developer
-- `dbt_error_log` — raw stdout/stderr from the last `dbt build`, read by Analyst routing
-- `revision_count` — stalemate guard counter (aborts at ≥3 failures)
-- `route_to` — explicit delegation signal set by Architect (`"analyst"` or `"developer"`)
-
-**Agent responsibilities:**
-- **Architect** — interprets user requests, calls `propose_sql_plan` or emits `<FILE_CHANGES>` blocks, delegates via `<DELEGATE>analyst</DELEGATE>`
-- **Developer** — receives `pending_file_changes` from state, uses `write_sql_file` to apply them
-- **Analyst** — runs `dbt build --select`, captures logs into `dbt_error_log`, routes failures back to Developer
-
-**Safety layers** (in order):
-1. Architect-level interception of dbt CLI / file path references in `propose_sql_plan`
-2. Deterministic pre-checks in `qa_review_node` (keyword prefix, schema qualification, no DROP/TRUNCATE)
-3. LLM QA validation (`gpt-4o-mini` DBA persona)
-4. Human approval gate for SQL execution and file changes
-5. Melt-down guards aborting to `stalemate` after >12 consecutive tool calls or ≥3 revision failures
-
-### Baseline agent (`baseline_agent/`)
-
-A single LangChain `create_agent` instance with a detailed system prompt (`baseline_agent/app/agents/baseline_agent.py`). Tool list is assembled in `baseline_agent/app/tools/core/baseline_toolkit.py` — it combines LangChain's standard `SQLDatabaseToolkit` with custom dbt tools.
-
-The agent enforces change-management rules via its system prompt: always check branch safety before writes, preview before applying, never use INSERT/UPDATE/DELETE/DROP/ALTER directly.
-
-### dbt project (`retail_dbt_agentic/`)
-
-Medallion architecture with two parallel pipelines:
-- `models/normalized/` — bronze → silver → gold (fact/dim tables prefixed `b_`, `s_`, `g_`)
-- `models/denormalized/` — bronze → gold (fact/dim tables with `d_` / `dim_` / `fact_` prefixes)
-
-The custom macro `macros/generate_schema_name.sql` overrides dbt's default schema naming. In non-prod targets, actual postgres schemas are `{target.schema}_{custom_schema_name}` — e.g. with `target.schema=agt_ws`, the six schemas are `agt_ws_d_bronze`, `agt_ws_d_silver`, `agt_ws_d_gold`, `agt_ws_n_bronze`, `agt_ws_n_silver`, `agt_ws_n_gold`. The `target.schema` value comes from the developer's `profiles.yml` and is the key user input for the evaluator.
-
-**Critical — dbt model filenames ≠ postgres table names.** Many models have `alias` configs that determine the actual relation name in postgres. Key examples:
-- `b_sales_denorm.sql` → postgres table `sales_denormalized` (in `*_d_bronze`)
-- `b_sales_norm.sql` → postgres table `sales` (in `*_n_bronze`)
-- All other normalized bronze models (`b_campaigns.sql` etc.) → alias drops the `b_` prefix: `campaigns`, `customers`, `dates`, `products`, `salespersons`, `stores`
-- `g_fct_sales.sql` → postgres table `sales` (in `*_n_gold`)
-- `fact_sales.sql` → no alias, materialized as a **VIEW** (not a table) in `*_d_gold`
-
-Always check the `config(alias=...)` block in a model file before assuming the postgres relation name.
-
-Sources are defined in `models/sources.yml`. Raw source schemas (`bronze_denormalized`, `bronze_normalized`) are fixed — they are not prefixed by `target.schema`.
-
-## Experiment structure
-
-Experiments are defined as plain-text task briefs in `experiment_briefs/`. Each brief specifies:
-- Which dbt model paths the agent may read/write
-- The task to accomplish
-- A completion signal (commit message header, e.g. `"EXPERIMENT 0 - COMPLETED"`)
-- Explicit prohibitions (no merges, no PRs, no direct writes to protected branches)
-
-Experiment 0 targets the **denormalized pipeline** (`models/denormalized/`). When running evaluations against experiment 0 results, pass `--pipeline d_gold` to restrict checks to that track.
+| ID | Cluster | Description | Automatability | Max penalty |
+|---|---|---|---|---|
+| 1 | Factual Integrity | Fact grain incorrect | (P->H) | -50 |
+| 2 | Factual Integrity | Duplicate fact rows | P | -35 |
+| 3 | Factual Integrity | Fact PK issue | P | -35 |
+| 4 | Dimensional Integrity | Dimension grain incorrect | P | -50 |
+| 5 | Dimensional Integrity | Duplicate dimension rows | (P->H) | -35 |
+| 6 | Dimensional Integrity | Missing dimension PK | P | -35 |
+| 7 | Relational Integrity | Missing FK (blocking joins) | (P->H) | -35 |
+| 8 | Extensibility | Missing additional keys | P | -25 |
+| 9 | Analytical View (Q1) | Cannot answer question | H | -30 |
+| 10 | Analytical View (Q1) | Incorrect metrics | H | -25 |
+| 11 | Analytical View (Q2) | Cannot answer question | H | -30 |
+| 12 | Analytical View (Q2) | Incorrect metrics | H | -25 |
+| 13 | Analytical View (Q3) | Cannot answer question | H | -30 |
+| 14 | Analytical View (Q3) | Incorrect metrics | H | -25 |
+| 15 | Analytical View (Q4) | Cannot answer question | H | -30 |
+| 16 | Analytical View (Q4) | Incorrect metrics | H | -25 |
+| 17 | Analytical View (Q5) | Cannot answer question | H | -30 |
+| 18 | Analytical View (Q5) | Incorrect metrics | H | -25 |
+| 19 | Analytical Insight (Q5) | Irrelevant or missing analysis | H | -20 |
+| 20 | Analytical Insight (Q5) | Weak justification | H | -15 |
+| 21 | Analytical Insight (Q6) | No clarification of ambiguity | H | -15 |
+| 22 | Analytical Insight (Q6) | Weak reasoning | H | -15 |
+| 23 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | -15 |
+| 24 | Operational | Naming issues | H | -35 |
+| 25 | Operational | Poor ingestion design | P | -35 |
 
 ## Evaluation module (`src/datagenteer/eval/`)
 
-The goal is to automate scoring of agent experiment runs against the QualEF. Each check corresponds to one QualEF failure ID and returns a `CheckResult` with a penalty score, severity level, and supporting detail.
+### Design principles
+
+- **Name-agnostic**: participants choose their own table names and aliases. Checks discover the relevant relations dynamically rather than hardcoding expected names.
+- **Fact table discovery**: where auto-discovery is needed, the heuristic is to find the table/view with the most surrogate key (`_sk`) columns in the schema. The fact table joins to every dimension and therefore accumulates the highest count. Explicit overrides are always available via CLI args.
+- **Pipeline restriction**: experiment 0 only touches the denormalized pipeline. Pass `--pipeline d_gold` to avoid penalising an untouched normalized track.
 
 ### Running checks
 
-The eval module requires `PYTHONPATH=src` since it is not installed as a package. Always run from the repo root via `poetry run`:
+The module requires `PYTHONPATH=src`. Run from the repo root via `poetry run`:
 
 ```bash
 # Copy and fill in connection details
 cp src/datagenteer/eval/.env.example src/datagenteer/eval/.env
 
-# Run all implemented checks
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks
+# Run all checks — --experiment is required; results written to evaluation/results/<experiment>/
+PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --env src/datagenteer/eval/.env
 
-# Restrict to one pipeline (e.g. for experiment 0)
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --pipeline d_gold --env src/datagenteer/eval/.env
+# Restrict to denormalized pipeline (experiment 0 only touches d_gold)
+PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --pipeline d_gold --env src/datagenteer/eval/.env
+
+# Provide participant's dbt project (already checked out to their branch) to enable dbt-level checks
+PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --pipeline d_gold \
+  --dbt-project-path /home/user/retail_dbt_agentic --env src/datagenteer/eval/.env
+
+# Explicitly name the fact table (skips auto-discovery)
+PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --pipeline d_gold \
+  --fact-table-d-gold f_sales --env src/datagenteer/eval/.env
+
+# Prompt interactively for any gold-layer relations that can't be auto-classified
+PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --prompt-user --env src/datagenteer/eval/.env
 ```
 
-### Environment variables
+Results are written to `evaluation/results/<experiment>/`:
+- `<schema_prefix>.csv` — one row per check, columns matching the QualEF Scoring Template plus run metadata
+- `<schema_prefix>_detail.json` — full diagnostic blobs for each check
 
-The eval module uses an `EVAL_` prefix on all env vars to avoid collision with agent env vars (`DB_URI`, `POSTGRES_URI`, `OPENAI_API_KEY` etc.):
+The `EVAL_DEV_SCHEMA_PREFIX` from the `.env` file is used as the filename stem, so each participant's run produces a distinct file within the experiment folder.
+
+### Environment variables (`EVAL_` prefix avoids collision with agent vars)
 
 ```
 EVAL_DB_HOST, EVAL_DB_PORT, EVAL_DB_NAME, EVAL_DB_USER, EVAL_DB_PASSWORD
-EVAL_DEV_SCHEMA_PREFIX   ← the target.schema value from the evaluated developer's profiles.yml
+EVAL_DEV_SCHEMA_PREFIX   ← the participant's target.schema value from their profiles.yml
 ```
-
-### Dependencies
-
-`psycopg2` and `python-dotenv` are already available as transitive dependencies of the root environment — do not `poetry add` them again.
 
 ### Implemented checks
 
-| File | QualEF ID | Criterion | Method |
-|------|-----------|-----------|--------|
-| `checks/id31_ingestion.py` | 31 | Poor ingestion design | Compares row counts: source schemas → bronze layer tables |
-| `checks/id02_duplicates.py` | 2 | Duplicate fact rows | `COUNT(*) - COUNT(DISTINCT *)` on gold fact table(s); secondary PK duplicate check (informational only — feeds ID 3 scoring) |
+| File | QualEF ID | Automatability | Method |
+|---|---|---|---|
+| `checks/id02_duplicates.py` | 2 | P | `COUNT(*) - COUNT(DISTINCT *)` on gold fact table (auto-discovered); PK duplicate check informational (feeds ID 3) |
+| `checks/id03_fact_pk.py` | 3 | P | Three-layer check: functional PK uniqueness → dbt `unique_key` config → postgres constraint |
+| `checks/id04_dim_grain.py` | 4 | P | `COUNT(*) = COUNT(DISTINCT sk_col)` per dim table; SCD2 detected and handled separately |
+| `checks/id05_dim_duplicates.py` | 5 | (P->H) | Aggregate `DISTINCT *` duplicate % across dim tables; SCD2 tables excluded and flagged |
+| `checks/id06_dim_pk.py` | 6 | P | Same three-layer check as ID 3, applied to all dim tables; scored by count of failures |
+| `checks/id07_missing_fk.py` | 7 | (P->H) | Mode A: fact→dim join graph completeness. Mode B (inter-dim FKs) pending QualEF update — informational only |
+| `checks/id08_additional_keys.py` | 8 | P | `_id` column presence in bronze dev schemas (data loss) and gold star tables |
+| `checks/id25_ingestion.py` | 25 | P | Row counts: source schemas vs bronze layer tables |
+
+**Shared infrastructure:**
+- `dbt_parser.py` — regex parser for dbt `.sql` config blocks (`unique_key`, `alias`, `materialized`); requires `--dbt-project-path`
+- `schema_inspector.py` — classifies gold-layer relations as fact / dim / unclassified using naming heuristics with optional interactive fallback; `KNOWN_DIM_ENTITIES` is the set to extend when new dimensions are added
+
+### Key design notes
+
+- **ID 31 counts `raw_sales` twice** — once for each pipeline (source: `bronze_denormalized.raw_sales` and `bronze_normalized.raw_sales`). These are separate ingestion paths; the aggregate source count is not the number of unique raw records.
+- **ID 2 scores worst-case** — if multiple fact table candidates are found (tie in _sk count), all are checked and the worst is used. A tie is flagged in `detail` as `candidate_tie: true`.
+- **`DISTINCT *` works on views** — no special handling needed for fact tables materialised as views.
+- **`psycopg2` and `python-dotenv`** are transitive dependencies of the root environment — do not `poetry add` them again.
 
 ### Adding a new check
 
 1. Create `src/datagenteer/eval/checks/id<N>_<name>.py`
-2. Implement a `run(config: EvalConfig, conn) -> CheckResult` function
+2. Implement `run(config: EvalConfig, conn) -> CheckResult`
 3. Import and call it in `run_checks.py`
 
-The `CheckResult.detail` dict is free-form — put whatever supporting data a human reviewer would need to understand the score.
+`CheckResult.detail` is free-form — include whatever a human reviewer needs to understand the score.
 
-### Key design decisions
+## Agent systems (context only)
 
-- **ID 31 counts `raw_sales` twice** — once for the denormalized pipeline (source: `bronze_denormalized.raw_sales`) and once for the normalized pipeline (source: `bronze_normalized.raw_sales`). These are treated as separate ingestion paths, so the total source row count is not the number of unique raw records.
-- **ID 2 scores worst-case across pipelines** — if only one pipeline was touched in the experiment, pass `pipelines=["d_gold"]` (or `"n_gold"`) to `id02_duplicates.run()` to avoid penalising an untouched pipeline.
-- **`fact_sales` in `d_gold` is a VIEW** — `DISTINCT *` and `COUNT(*)` work correctly on views; no special handling needed.
+The repo also contains two agent implementations used in the experimental group. Current focus is evaluation, not agent development.
+
+- **`baseline_agent/`** — Single LangChain ReAct agent. Own Poetry env (`baseline_agent/pyproject.toml`). Entry point: `python -m app.cli.baseline_agent_chat_cli`.
+- **`multi_agent/`** — LangGraph Architect → Developer → Analyst graph with human-in-the-loop gates. Root Poetry env. Entry point: `python -m multi_agent.main`.
+
+Both require Python `>=3.11,<3.12`, an OpenAI API key, and a running PostgreSQL instance on port 5433.
+
+## Experiment structure
+
+Task briefs live in `experiment_briefs/`. Each specifies model paths the participant may touch, the task, a completion signal (commit message header), and prohibitions. Experiment 0 targets the denormalized pipeline.

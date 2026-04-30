@@ -95,28 +95,26 @@ The full framework is at `evaluation/Qualitative_Evaluation_Framework_v1.xlsx` (
 
 ### Running checks
 
-The module requires `PYTHONPATH=src`. Run from the repo root via `poetry run`:
+The module requires `PYTHONPATH=src`. Run from the repo root via `poetry run`. **`--dbt-project-path` is required** — the program exits immediately if omitted.
 
 ```bash
-# Copy and fill in connection details
-cp src/datagenteer/eval/.env.example src/datagenteer/eval/.env
-
-# Run all checks — --experiment is required; results written to evaluation/results/<experiment>/
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --env src/datagenteer/eval/.env
-
-# Restrict to denormalized pipeline (experiment 0 only touches d_gold)
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --pipeline d_gold --env src/datagenteer/eval/.env
-
-# Provide participant's dbt project (already checked out to their branch) to enable dbt-level checks
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --pipeline d_gold \
-  --dbt-project-path /home/user/retail_dbt_agentic --env src/datagenteer/eval/.env
+# Typical run — restrict to denormalized pipeline (experiment 0 only touches d_gold)
+PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_0 --pipeline d_gold \
+  --dbt-project-path /home/user/retail_dbt_agentic \
+  --env src/datagenteer/eval/eval.env
 
 # Explicitly name the fact table (skips auto-discovery)
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --pipeline d_gold \
-  --fact-table-d-gold f_sales --env src/datagenteer/eval/.env
+PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_0 --pipeline d_gold \
+  --dbt-project-path /home/user/retail_dbt_agentic \
+  --fact-table-d-gold f_sales --env src/datagenteer/eval/eval.env
 
 # Prompt interactively for any gold-layer relations that can't be auto-classified
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks --experiment experiment_0 --prompt-user --env src/datagenteer/eval/.env
+PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_0 --pipeline d_gold \
+  --dbt-project-path /home/user/retail_dbt_agentic \
+  --prompt-user --env src/datagenteer/eval/eval.env
 ```
 
 Results are written to `evaluation/results/<experiment>/`:
@@ -146,13 +144,18 @@ EVAL_DEV_SCHEMA_PREFIX   ← the participant's target.schema value from their pr
 | `checks/id25_ingestion.py` | 25 | P | Row counts: source schemas vs bronze layer tables |
 
 **Shared infrastructure:**
+- `results.py` — `CheckResult` dataclass and `Severity` enum used by every check
+- `db.py` — all postgres query helpers (`list_tables`, `get_sk_columns`, `find_fact_table_candidates`, etc.)
 - `dbt_parser.py` — regex parser for dbt `.sql` config blocks (`unique_key`, `alias`, `materialized`); requires `--dbt-project-path`
 - `schema_inspector.py` — classifies gold-layer relations as fact / dim / unclassified using naming heuristics with optional interactive fallback; `KNOWN_DIM_ENTITIES` is the set to extend when new dimensions are added
 
 ### Key design notes
 
-- **ID 31 counts `raw_sales` twice** — once for each pipeline (source: `bronze_denormalized.raw_sales` and `bronze_normalized.raw_sales`). These are separate ingestion paths; the aggregate source count is not the number of unique raw records.
+- **ID 25 counts `raw_sales` twice** — once for each pipeline (source: `bronze_denormalized.raw_sales` and `bronze_normalized.raw_sales`). These are separate ingestion paths; the aggregate source count is not the number of unique raw records.
 - **ID 2 scores worst-case** — if multiple fact table candidates are found (tie in _sk count), all are checked and the worst is used. A tie is flagged in `detail` as `candidate_tie: true`.
+- **Empty-schema pre-flight** — before running IDs 2–8, `run_checks.py` checks whether the target gold schema(s) have any tables. If all target gold schemas are empty, max-penalty `CheckResult` objects are substituted for every gold check without querying. This prevents vacuous PASSes when a participant's schemas haven't been materialized yet.
+- **ID 7 fact own-PK resolution** — to exclude the fact table's own surrogate key from the FK join check, the resolution order is: (1) postgres PRIMARY KEY constraint, (2) dbt `unique_key` (single-column only), (3) name-matching inference (strips `fact_`/`fct_`/`f_` prefix, appends `_sk`). When falling back to name-matching, an ASSUMPTION line is printed to terminal for the evaluator to verify.
+- **View materialization scores as SERIOUS on ID 3** — if the gold fact table is a view, it has no postgres PK constraint and dbt `unique_key` is not applicable. This is intentional: view materialization reflects a structural enforcement gap. It is not a false positive. A separate QualEF criterion for incorrect view materialization in the gold layer is pending.
 - **`DISTINCT *` works on views** — no special handling needed for fact tables materialised as views.
 - **`psycopg2` and `python-dotenv`** are transitive dependencies of the root environment — do not `poetry add` them again.
 
@@ -175,4 +178,4 @@ Both require Python `>=3.11,<3.12`, an OpenAI API key, and a running PostgreSQL 
 
 ## Experiment structure
 
-Task briefs live in `experiment_briefs/`. Each specifies model paths the participant may touch, the task, a completion signal (commit message header), and prohibitions. Experiment 0 targets the denormalized pipeline.
+Task briefs live in `experiments/`. Each specifies model paths the participant may touch, the task, a completion signal (commit message header), and prohibitions. Experiment 0 targets the denormalized pipeline.

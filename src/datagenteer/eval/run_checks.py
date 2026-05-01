@@ -43,21 +43,21 @@ from .db import get_connection, list_tables
 from .results import CheckResult, Severity
 from .dbt_parser import parse_project
 from .checks import (
-    id25_ingestion,
+    id26_ingestion,
     id02_duplicates,
     id03_fact_pk,
     id04_dim_grain,
     id05_dim_duplicates,
     id06_dim_pk,
     id07_missing_fk,
-    id08_additional_keys,
+    id09_additional_keys,
 )
 
 _QUALEF_PATH = Path(__file__).parent / "qualef.json"
 
 # Check IDs that query gold schemas — substituted with max-penalty results when a
 # target gold schema is empty or non-existent.
-_GOLD_CHECK_IDS = [2, 3, 4, 5, 6, 7, 8]
+_GOLD_CHECK_IDS = [2, 3, 4, 5, 6, 7, 9]
 
 
 def _load_qualef_index() -> dict[int, dict]:
@@ -186,7 +186,7 @@ def main(
             return r
 
         results: list[CheckResult] = []
-        results.append(_run(id25_ingestion.run, config, conn))
+        results.append(_run(id26_ingestion.run, config, conn))
 
         if all_gold_empty:
             for cid in _GOLD_CHECK_IDS:
@@ -206,7 +206,7 @@ def main(
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id07_missing_fk.run, config, conn, models=models,
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id08_additional_keys.run, config, conn,
+            results.append(_run(id09_additional_keys.run, config, conn,
                                 pipelines=pipelines))
 
     total_penalty = sum(r.penalty for r in results)

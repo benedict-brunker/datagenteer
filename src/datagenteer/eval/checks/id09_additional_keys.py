@@ -1,5 +1,5 @@
 """
-ID 8 — Missing additional keys.
+ID 9 — Missing additional keys.
 
 Checks that business-level *_id keys are preserved alongside surrogate keys
 throughout the warehouse.  Losing these keys constitutes data loss: analysts
@@ -170,7 +170,7 @@ def run(
     severity, penalty = _score(entity_checks)
 
     return CheckResult(
-        failure_id=8,
+        failure_id=9,
         criterion="Missing additional keys",
         penalty=penalty,
         severity=severity,

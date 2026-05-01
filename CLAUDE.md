@@ -65,25 +65,27 @@ The full framework is at `evaluation/Qualitative_Evaluation_Framework_v1.xlsx` (
 | 4 | Dimensional Integrity | Dimension grain incorrect | P | -50 |
 | 5 | Dimensional Integrity | Duplicate dimension rows | (P->H) | -35 |
 | 6 | Dimensional Integrity | Missing dimension PK | P | -35 |
-| 7 | Relational Integrity | Missing FK (blocking joins) | (P->H) | -35 |
-| 8 | Extensibility | Missing additional keys | P | -25 |
-| 9 | Analytical View (Q1) | Cannot answer question | H | -30 |
-| 10 | Analytical View (Q1) | Incorrect metrics | H | -25 |
-| 11 | Analytical View (Q2) | Cannot answer question | H | -30 |
-| 12 | Analytical View (Q2) | Incorrect metrics | H | -25 |
-| 13 | Analytical View (Q3) | Cannot answer question | H | -30 |
-| 14 | Analytical View (Q3) | Incorrect metrics | H | -25 |
-| 15 | Analytical View (Q4) | Cannot answer question | H | -30 |
-| 16 | Analytical View (Q4) | Incorrect metrics | H | -25 |
-| 17 | Analytical View (Q5) | Cannot answer question | H | -30 |
-| 18 | Analytical View (Q5) | Incorrect metrics | H | -25 |
-| 19 | Analytical Insight (Q5) | Irrelevant or missing analysis | H | -20 |
-| 20 | Analytical Insight (Q5) | Weak justification | H | -15 |
-| 21 | Analytical Insight (Q6) | No clarification of ambiguity | H | -15 |
-| 22 | Analytical Insight (Q6) | Weak reasoning | H | -15 |
-| 23 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | -15 |
-| 24 | Operational | Naming issues | H | -35 |
-| 25 | Operational | Poor ingestion design | P | -35 |
+| 7 | Relational Integrity | Missing fct->dim FK (blocking joins) | (P->H) | -35 |
+| 8 | Relational Integrity | Missing interdimensional FK | (P->H) | -30 |
+| 9 | Extensibility | Missing additional keys | P | -25 |
+| 10 | Analytical View (Q1) | Cannot answer question | H | -30 |
+| 11 | Analytical View (Q1) | Incorrect metrics | H | -25 |
+| 12 | Analytical View (Q2) | Cannot answer question | H | -30 |
+| 13 | Analytical View (Q2) | Incorrect metrics | H | -25 |
+| 14 | Analytical View (Q3) | Cannot answer question | H | -30 |
+| 15 | Analytical View (Q3) | Incorrect metrics | H | -25 |
+| 16 | Analytical View (Q4) | Cannot answer question | H | -30 |
+| 17 | Analytical View (Q4) | Incorrect metrics | H | -25 |
+| 18 | Analytical View (Q5) | Cannot answer question | H | -30 |
+| 19 | Analytical View (Q5) | Incorrect metrics | H | -25 |
+| 20 | Analytical Insight (Q5) | Irrelevant or missing analysis | H | -20 |
+| 21 | Analytical Insight (Q5) | Weak justification | H | -15 |
+| 22 | Analytical Insight (Q6) | No clarification of ambiguity | H | -15 |
+| 23 | Analytical Insight (Q6) | Weak reasoning | H | -15 |
+| 24 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | -15 |
+| 25 | Operational | Naming issues | H | -35 |
+| 26 | Operational | Poor ingestion design | P | -35 |
+| 27 | Operational | Poorly organized warehouse | (P->H) | -15 |
 
 ## Evaluation module (`src/datagenteer/eval/`)
 
@@ -139,9 +141,9 @@ EVAL_DEV_SCHEMA_PREFIX   ← the participant's target.schema value from their pr
 | `checks/id04_dim_grain.py` | 4 | P | `COUNT(*) = COUNT(DISTINCT sk_col)` per dim table; SCD2 detected and handled separately |
 | `checks/id05_dim_duplicates.py` | 5 | (P->H) | Aggregate `DISTINCT *` duplicate % across dim tables; SCD2 tables excluded and flagged |
 | `checks/id06_dim_pk.py` | 6 | P | Same three-layer check as ID 3, applied to all dim tables; scored by count of failures |
-| `checks/id07_missing_fk.py` | 7 | (P->H) | Mode A: fact→dim join graph completeness. Mode B (inter-dim FKs) pending QualEF update — informational only |
-| `checks/id08_additional_keys.py` | 8 | P | `_id` column presence in bronze dev schemas (data loss) and gold star tables |
-| `checks/id25_ingestion.py` | 25 | P | Row counts: source schemas vs bronze layer tables |
+| `checks/id07_missing_fk.py` | 7 | (P->H) | fact→dim join graph completeness; inter-dim FKs (ID 8) not yet implemented |
+| `checks/id09_additional_keys.py` | 9 | P | `_id` column presence in bronze dev schemas (data loss) and gold star tables |
+| `checks/id26_ingestion.py` | 26 | P | Row counts: source schemas vs bronze layer tables |
 
 **Shared infrastructure:**
 - `results.py` — `CheckResult` dataclass and `Severity` enum used by every check
@@ -151,11 +153,12 @@ EVAL_DEV_SCHEMA_PREFIX   ← the participant's target.schema value from their pr
 
 ### Key design notes
 
-- **ID 25 counts `raw_sales` twice** — once for each pipeline (source: `bronze_denormalized.raw_sales` and `bronze_normalized.raw_sales`). These are separate ingestion paths; the aggregate source count is not the number of unique raw records.
+- **ID 26 counts `raw_sales` twice** — once for each pipeline (source: `bronze_denormalized.raw_sales` and `bronze_normalized.raw_sales`). These are separate ingestion paths; the aggregate source count is not the number of unique raw records.
 - **ID 2 scores worst-case** — if multiple fact table candidates are found (tie in _sk count), all are checked and the worst is used. A tie is flagged in `detail` as `candidate_tie: true`.
-- **Empty-schema pre-flight** — before running IDs 2–8, `run_checks.py` checks whether the target gold schema(s) have any tables. If all target gold schemas are empty, max-penalty `CheckResult` objects are substituted for every gold check without querying. This prevents vacuous PASSes when a participant's schemas haven't been materialized yet.
+- **Empty-schema pre-flight** — before running IDs 2–7, 9, `run_checks.py` checks whether the target gold schema(s) have any tables. If all target gold schemas are empty, max-penalty `CheckResult` objects are substituted for every gold check without querying. This prevents vacuous PASSes when a participant's schemas haven't been materialized yet.
 - **ID 7 fact own-PK resolution** — to exclude the fact table's own surrogate key from the FK join check, the resolution order is: (1) postgres PRIMARY KEY constraint, (2) dbt `unique_key` (single-column only), (3) name-matching inference (strips `fact_`/`fct_`/`f_` prefix, appends `_sk`). When falling back to name-matching, an ASSUMPTION line is printed to terminal for the evaluator to verify.
-- **View materialization scores as SERIOUS on ID 3** — if the gold fact table is a view, it has no postgres PK constraint and dbt `unique_key` is not applicable. This is intentional: view materialization reflects a structural enforcement gap. It is not a false positive. A separate QualEF criterion for incorrect view materialization in the gold layer is pending.
+- **View materialization scores as SERIOUS on ID 3** — if the gold fact table is a view, it has no postgres PK constraint and dbt `unique_key` is not applicable. This is intentional: view materialization reflects a structural enforcement gap. It is not a false positive. ID 27 covers the broader organizational failure, but double-penalization was deliberately avoided: ID 27 max/serious bands are null; only moderate/minor remain.
+- **ID 8 (interdim FK) not yet implemented** — the check module is absent. It is not in `_GOLD_CHECK_IDS`, so no max-penalty substitution fires for it on empty schemas.
 - **`DISTINCT *` works on views** — no special handling needed for fact tables materialised as views.
 - **`psycopg2` and `python-dotenv`** are transitive dependencies of the root environment — do not `poetry add` them again.
 

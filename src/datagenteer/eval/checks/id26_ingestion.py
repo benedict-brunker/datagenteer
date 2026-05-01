@@ -1,5 +1,5 @@
 """
-ID 25 — Poor ingestion design.
+ID 26 — Poor ingestion design.
 
 Checks what percentage of raw source records were ingested into the bronze layer.
 Uses the reference source-to-bronze mapping derived from the dbt project.
@@ -105,7 +105,7 @@ def run(config: EvalConfig, conn) -> CheckResult:
     severity, penalty = _score(not_ingested_pct)
 
     return CheckResult(
-        failure_id=25,
+        failure_id=26,
         criterion="Poor ingestion design",
         penalty=penalty,
         severity=severity,

@@ -7,7 +7,7 @@ authors = [
     "benedict-brunker <benedict.e.brunker@student.uts.edu.au>"
 ]
 readme = "README.md"
-package-mode = false
+packages = [{include = "datagenteer", from = "src"}]
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.12"
@@ -19,6 +19,13 @@ langchain-openai = ">=1.1.10,<2.0.0"
 faiss-cpu = ">=1.13.2,<2.0.0"
 dbt-core = ">=1.11.7,<2.0.0"
 dbt-postgres = ">=1.10.0,<2.0.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.0.3"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["src/datagenteer/tests"]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

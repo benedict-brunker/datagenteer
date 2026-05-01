@@ -121,6 +121,7 @@ def run(
         clf = classify_gold_schema(
             conn, schema, pipeline,
             fact_table_override=overrides.get(suffix),
+            models=models,
         )
 
         suffix_results: list[DimPKResult] = []

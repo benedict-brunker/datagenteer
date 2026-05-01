@@ -134,6 +134,7 @@ def _score(incorrect_count: int, total: int) -> tuple[Severity, int]:
 def run(
     config: EvalConfig,
     conn,
+    models=None,
     pipelines: Optional[list[str]] = None,
     fact_table_overrides: Optional[dict[str, str]] = None,
 ) -> CheckResult:
@@ -149,6 +150,7 @@ def run(
         clf = classify_gold_schema(
             conn, schema, pipeline,
             fact_table_override=overrides.get(suffix),
+            models=models,
         )
 
         suffix_results = [_check_grain(conn, schema, t) for t in clf.dim_tables]

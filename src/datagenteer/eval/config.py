@@ -11,7 +11,7 @@ class EvalConfig:
     db_name: str
     db_user: str
     db_password: str
-    dev_schema_prefix: str
+    dev_schema_prefix: str = field(default="")
     dbt_project_path: Optional[str] = field(default=None)
 
     def schema(self, suffix: str) -> str:
@@ -37,5 +37,4 @@ def load_config(env_path: str = ".env") -> EvalConfig:
         db_name=os.environ["EVAL_DB_NAME"],
         db_user=os.environ["EVAL_DB_USER"],
         db_password=os.environ["EVAL_DB_PASSWORD"],
-        dev_schema_prefix=os.environ["EVAL_DEV_SCHEMA_PREFIX"],
     )

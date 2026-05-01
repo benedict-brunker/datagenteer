@@ -43,12 +43,22 @@ def _is_dim(name: str) -> bool:
     return any(entity in lower for entity in KNOWN_DIM_ENTITIES)
 
 
+def _mart_postgres_names(models: dict, pipeline: str) -> frozenset[str]:
+    """Return the set of postgres relation names that are mart-sublayer models."""
+    return frozenset(
+        postgres_name
+        for (pip, lyr, postgres_name), info in models.items()
+        if pip == pipeline and lyr == "gold" and getattr(info, "sublayer", None) == "mart"
+    )
+
+
 def classify_gold_schema(
     conn,
     schema: str,
     pipeline: str,
     fact_table_override: Optional[str] = None,
     *,
+    models: Optional[dict] = None,
     prompt_user: bool = False,
 ) -> GoldClassification:
     """
@@ -81,6 +91,7 @@ def classify_gold_schema(
             warnings.append(f"No fact table found in {schema} (no relation has >= 2 _sk columns).")
 
     # Classify remaining relations.
+    mart_names = _mart_postgres_names(models, pipeline) if models else frozenset()
     dims: list[str] = []
     unclassified: list[str] = []
 
@@ -89,6 +100,8 @@ def classify_gold_schema(
             continue
         if _is_dim(table):
             dims.append(table)
+        elif table in mart_names:
+            pass  # mart view — correctly placed, handled by ID 27
         elif prompt_user:
             answer = input(
                 f"\nRelation '{schema}.{table}' is unclassified. "
@@ -104,7 +117,7 @@ def classify_gold_schema(
     if unclassified:
         warnings.append(
             f"Unclassified relations in {schema}: {unclassified}. "
-            "These may be mart views or indicate naming convention issues (see ID 24)."
+            "These may be mart views or indicate naming convention issues (see ID 25)."
         )
 
     return GoldClassification(

@@ -26,8 +26,9 @@ If no fact table override is given, the check auto-discovers the fact table by
 finding the relation with the most surrogate key (_sk) columns in the schema.
 
 Results are written to:
-    evaluation/results/<experiment>/<schema_prefix>.csv      — one row per check
-    evaluation/results/<experiment>/<schema_prefix>_detail.json — full detail blobs
+    evaluation/results/<experiment>/<schema_prefix>.csv             — one row per check
+    evaluation/results/<experiment>/<schema_prefix>_detail.json     — full detail blobs
+    evaluation/results/<experiment>/<schema_prefix>_summary.md      — human-readable summary
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ from .config import load_config
 from .db import get_connection, list_tables
 from .results import CheckResult, Severity
 from .dbt_parser import parse_project
+from . import markdown_report
 from .checks import (
     id26_ingestion,
     id02_duplicates,
@@ -50,14 +52,34 @@ from .checks import (
     id05_dim_duplicates,
     id06_dim_pk,
     id07_missing_fk,
+    id08_interdim_fk,
     id09_additional_keys,
+    id27_warehouse_org,
 )
 
 _QUALEF_PATH = Path(__file__).parent / "qualef.json"
 
 # Check IDs that query gold schemas — substituted with max-penalty results when a
 # target gold schema is empty or non-existent.
-_GOLD_CHECK_IDS = [2, 3, 4, 5, 6, 7, 9]
+_GOLD_CHECK_IDS = [2, 3, 4, 5, 6, 7, 8, 9]
+
+# Maps the final component of a known dbt project path to the required schema prefix.
+# Guards against accidentally scoring the wrong participant's schemas.
+_REPO_PREFIX_RULES: dict[str, str] = {
+    "retail_dbt_agentic": "agt",
+    "retail_dbt_robotic":  "dbt",
+}
+
+
+def _validate_schema_prefix(dbt_project_path: str, schema_prefix: str) -> None:
+    repo_name = Path(dbt_project_path).name
+    required_prefix = _REPO_PREFIX_RULES.get(repo_name)
+    if required_prefix and not schema_prefix.startswith(required_prefix):
+        raise ValueError(
+            f"Schema prefix '{schema_prefix}' does not match the expected prefix "
+            f"'{required_prefix}*' for dbt project '{repo_name}'. "
+            f"You may be about to overwrite the wrong participant's results — aborting."
+        )
 
 
 def _load_qualef_index() -> dict[int, dict]:
@@ -84,7 +106,7 @@ def _write_results(
     schema_prefix: str,
     results_root: Path,
     qualef: dict[int, dict] | None = None,
-) -> tuple[Path, Path]:
+) -> tuple[Path, Path, Path]:
     if qualef is None:
         qualef = _load_qualef_index()
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -94,6 +116,7 @@ def _write_results(
 
     csv_path = out_dir / f"{schema_prefix}.csv"
     json_path = out_dir / f"{schema_prefix}_detail.json"
+    md_path = out_dir / f"{schema_prefix}_summary.md"
 
     fieldnames = [
         "experiment", "schema_prefix", "timestamp",
@@ -132,11 +155,16 @@ def _write_results(
     with open(json_path, "w") as f:
         json.dump(detail_payload, f, indent=2)
 
-    return csv_path, json_path
+    md_content = markdown_report.generate(results, experiment, schema_prefix, timestamp, qualef)
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(md_content)
+
+    return csv_path, json_path, md_path
 
 
 def main(
     experiment: str,
+    schema_prefix: str,
     env_path: str = ".env",
     pipeline: str | None = None,
     fact_table_d_gold: str | None = None,
@@ -146,6 +174,7 @@ def main(
     prompt_user: bool = False,
 ) -> None:
     config = load_config(env_path)
+    config.dev_schema_prefix = schema_prefix
     config.dbt_project_path = dbt_project_path
 
     pipelines = [pipeline] if pipeline else None
@@ -159,6 +188,7 @@ def main(
 
     if not dbt_project_path:
         raise ValueError("dbt_project_path is required")
+    _validate_schema_prefix(dbt_project_path, schema_prefix)
     models = parse_project(dbt_project_path)
     print(f"dbt project parsed: {len(models)} model(s) found in {dbt_project_path}")
 
@@ -177,7 +207,7 @@ def main(
         if all_gold_empty:
             print(
                 f"WARNING: gold schema(s) {[config.schema(p) for p in empty_gold]} "
-                "are empty — max penalties applied to all gold checks (IDs 2–8)."
+                "are empty — max penalties applied to all gold checks (IDs 2–9)."
             )
 
         def _run(check_fn, *args, **kwargs) -> CheckResult:
@@ -198,25 +228,30 @@ def main(
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id03_fact_pk.run, config, conn, models=models,
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id04_dim_grain.run, config, conn,
+            results.append(_run(id04_dim_grain.run, config, conn, models=models,
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id05_dim_duplicates.run, config, conn,
+            results.append(_run(id05_dim_duplicates.run, config, conn, models=models,
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id06_dim_pk.run, config, conn, models=models,
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id07_missing_fk.run, config, conn, models=models,
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
+            results.append(_run(id08_interdim_fk.run, config, conn,
+                                pipelines=pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id09_additional_keys.run, config, conn,
                                 pipelines=pipelines))
+            results.append(_run(id27_warehouse_org.run, config, conn,
+                                models=models, pipelines=pipelines))
 
     total_penalty = sum(r.penalty for r in results)
     print(f"\nTotal penalty: {total_penalty}")
 
-    csv_path, json_path = _write_results(
+    csv_path, json_path, md_path = _write_results(
         results, experiment, config.dev_schema_prefix, results_root, qualef=qualef
     )
     print(f"Results → {csv_path}")
     print(f"Detail  → {json_path}")
+    print(f"Summary → {md_path}")
 
 
 if __name__ == "__main__":
@@ -224,6 +259,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--experiment", required=True,
         help="Experiment name, must match a subfolder under evaluation/results/ (e.g. experiment_0)",
+    )
+    parser.add_argument(
+        "--schema-prefix", required=True, metavar="PREFIX",
+        help="Participant's target.schema value from their dbt profiles.yml (e.g. agt_ws). "
+             "Must start with 'agt' for retail_dbt_agentic or 'dbt' for retail_dbt_robotic.",
     )
     parser.add_argument("--env", default=".env", help="Path to .env file")
     parser.add_argument(
@@ -251,6 +291,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     main(
         experiment=args.experiment,
+        schema_prefix=args.schema_prefix,
         env_path=args.env,
         pipeline=args.pipeline,
         fact_table_d_gold=args.fact_table_d_gold,

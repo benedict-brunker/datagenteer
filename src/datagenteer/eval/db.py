@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from typing import Optional
 import psycopg2
+from psycopg2 import sql as psql
 from .config import EvalConfig
 
 
@@ -145,6 +146,120 @@ def check_column_uniqueness(conn, schema: str, table: str, column: str) -> bool:
             f'SELECT COUNT(*) = COUNT(DISTINCT "{column}") FROM "{schema}"."{table}"'
         )
         return bool(cur.fetchone()[0])
+
+
+def get_relation_types(conn, schema: str, names: list[str]) -> dict[str, str]:
+    """Return {relation_name: table_type} for the given names in a schema.
+
+    table_type is 'BASE TABLE' or 'VIEW'. Names absent from the schema are
+    omitted from the result.
+    """
+    if not names:
+        return {}
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT table_name, table_type
+            FROM information_schema.tables
+            WHERE table_schema = %s
+              AND table_name = ANY(%s)
+            """,
+            (schema, names),
+        )
+        return {row[0]: row[1] for row in cur.fetchall()}
+
+
+def get_column_types(conn, schema: str, table: str) -> dict[str, str]:
+    """Return {column_name: data_type} for all columns in a table/view."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT column_name, data_type
+            FROM information_schema.columns
+            WHERE table_schema = %s AND table_name = %s
+            ORDER BY ordinal_position
+            """,
+            (schema, table),
+        )
+        return {row[0]: row[1] for row in cur.fetchall()}
+
+
+def column_unique_nonnull(conn, schema: str, table: str, column: str) -> bool:
+    """Return True if all non-null values in column are distinct."""
+    q = psql.SQL(
+        "SELECT COUNT(*) = COUNT(DISTINCT {col}) FROM {sch}.{tbl} WHERE {col} IS NOT NULL"
+    ).format(
+        col=psql.Identifier(column),
+        sch=psql.Identifier(schema),
+        tbl=psql.Identifier(table),
+    )
+    with conn.cursor() as cur:
+        cur.execute(q)
+        return bool(cur.fetchone()[0])
+
+
+def referential_integrity_pct(
+    conn,
+    src_schema: str, src_table: str, src_col: str,
+    tgt_schema: str, tgt_table: str, tgt_col: str,
+) -> Optional[float]:
+    """Return % of distinct non-null source column values that appear in target column."""
+    q = psql.SQL("""
+        SELECT
+            COUNT(*) AS total,
+            SUM(CASE WHEN EXISTS (
+                SELECT 1 FROM {tgt_sch}.{tgt_tbl} WHERE {tgt_c} = src_vals.val
+            ) THEN 1 ELSE 0 END) AS matched
+        FROM (
+            SELECT DISTINCT {src_c} AS val
+            FROM {src_sch}.{src_tbl}
+            WHERE {src_c} IS NOT NULL
+        ) AS src_vals
+    """).format(
+        src_sch=psql.Identifier(src_schema),
+        src_tbl=psql.Identifier(src_table),
+        src_c=psql.Identifier(src_col),
+        tgt_sch=psql.Identifier(tgt_schema),
+        tgt_tbl=psql.Identifier(tgt_table),
+        tgt_c=psql.Identifier(tgt_col),
+    )
+    with conn.cursor() as cur:
+        cur.execute(q)
+        total, matched = cur.fetchone()
+        if not total:
+            return None
+        return 100.0 * float(matched) / float(total)
+
+
+def join_row_delta(
+    conn,
+    src_schema: str, src_table: str, src_col: str,
+    tgt_schema: str, tgt_table: str, tgt_col: str,
+) -> Optional[int]:
+    """Return (inner join row count) - (source row count).
+
+    0:  each source row joined to exactly one target row
+    <0: unmatched source rows (referential integrity gap)
+    >0: fanout — source rows matched multiple target rows (target col not unique)
+    """
+    q = psql.SQL("""
+        SELECT
+            (SELECT COUNT(*) FROM {src_sch}.{src_tbl} s
+             INNER JOIN {tgt_sch}.{tgt_tbl} t ON s.{src_c} = t.{tgt_c})
+            -
+            (SELECT COUNT(*) FROM {src_sch}.{src_tbl})
+    """).format(
+        src_sch=psql.Identifier(src_schema),
+        src_tbl=psql.Identifier(src_table),
+        src_c=psql.Identifier(src_col),
+        tgt_sch=psql.Identifier(tgt_schema),
+        tgt_tbl=psql.Identifier(tgt_table),
+        tgt_c=psql.Identifier(tgt_col),
+    )
+    with conn.cursor() as cur:
+        cur.execute(q)
+        row = cur.fetchone()
+        return int(row[0]) if row[0] is not None else None
 
 
 def column_exists(conn, schema: str, table: str, column: str) -> bool:

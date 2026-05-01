@@ -86,6 +86,7 @@ def _score(duplicate_pct: float) -> tuple[Severity, int]:
 def run(
     config: EvalConfig,
     conn,
+    models=None,
     pipelines: Optional[list[str]] = None,
     fact_table_overrides: Optional[dict[str, str]] = None,
 ) -> CheckResult:
@@ -101,6 +102,7 @@ def run(
         clf = classify_gold_schema(
             conn, schema, pipeline,
             fact_table_override=overrides.get(suffix),
+            models=models,
         )
 
         suffix_results = [_check_table(conn, schema, t) for t in clf.dim_tables]

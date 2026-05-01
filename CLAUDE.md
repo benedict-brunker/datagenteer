@@ -101,20 +101,26 @@ The module requires `PYTHONPATH=src`. Run from the repo root via `poetry run`. *
 
 ```bash
 # Typical run — restrict to denormalized pipeline (experiment 0 only touches d_gold)
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks \
-  --experiment experiment_0 --pipeline d_gold \
+poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_0 --schema-prefix agt_ws --pipeline d_gold \
   --dbt-project-path /home/user/retail_dbt_agentic \
   --env src/datagenteer/eval/eval.env
 
+# Control group (retail_dbt_robotic — schema prefix must start with 'dbt')
+poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_0 --schema-prefix dbt_ws --pipeline d_gold \
+  --dbt-project-path /home/user/retail_dbt_robotic \
+  --env src/datagenteer/eval/eval.env
+
 # Explicitly name the fact table (skips auto-discovery)
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks \
-  --experiment experiment_0 --pipeline d_gold \
+poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_0 --schema-prefix agt_ws --pipeline d_gold \
   --dbt-project-path /home/user/retail_dbt_agentic \
   --fact-table-d-gold f_sales --env src/datagenteer/eval/eval.env
 
 # Prompt interactively for any gold-layer relations that can't be auto-classified
-PYTHONPATH=src poetry run python -m datagenteer.eval.run_checks \
-  --experiment experiment_0 --pipeline d_gold \
+poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_0 --schema-prefix agt_ws --pipeline d_gold \
   --dbt-project-path /home/user/retail_dbt_agentic \
   --prompt-user --env src/datagenteer/eval/eval.env
 ```
@@ -129,8 +135,9 @@ The `EVAL_DEV_SCHEMA_PREFIX` from the `.env` file is used as the filename stem, 
 
 ```
 EVAL_DB_HOST, EVAL_DB_PORT, EVAL_DB_NAME, EVAL_DB_USER, EVAL_DB_PASSWORD
-EVAL_DEV_SCHEMA_PREFIX   ← the participant's target.schema value from their profiles.yml
 ```
+
+The schema prefix is **not** read from the env file — it must be supplied as `--schema-prefix` on every run. This prevents accidentally overwriting one participant's results with another's.
 
 ### Implemented checks
 
@@ -141,9 +148,11 @@ EVAL_DEV_SCHEMA_PREFIX   ← the participant's target.schema value from their pr
 | `checks/id04_dim_grain.py` | 4 | P | `COUNT(*) = COUNT(DISTINCT sk_col)` per dim table; SCD2 detected and handled separately |
 | `checks/id05_dim_duplicates.py` | 5 | (P->H) | Aggregate `DISTINCT *` duplicate % across dim tables; SCD2 tables excluded and flagged |
 | `checks/id06_dim_pk.py` | 6 | P | Same three-layer check as ID 3, applied to all dim tables; scored by count of failures |
-| `checks/id07_missing_fk.py` | 7 | (P->H) | fact→dim join graph completeness; inter-dim FKs (ID 8) not yet implemented |
+| `checks/id07_missing_fk.py` | 7 | (P->H) | fact→dim join graph completeness; inter-dim paths surfaced informational-only (scored by ID 8) |
+| `checks/id08_interdim_fk.py` | 8 | (P->H) | three interdim join paths; five signals per path (FK presence, key type, target uniqueness, RI%, row delta); verdicts: ok_sk / ok_id / ok_date / brittle / blocked |
 | `checks/id09_additional_keys.py` | 9 | P | `_id` column presence in bronze dev schemas (data loss) and gold star tables |
 | `checks/id26_ingestion.py` | 26 | P | Row counts: source schemas vs bronze layer tables |
+| `checks/id27_warehouse_org.py` | 27 | (P->H) | Moderate band only: mart models (`gold/mart/` sublayer) checked for `BASE TABLE` vs view materialization via `information_schema.tables` |
 
 **Shared infrastructure:**
 - `results.py` — `CheckResult` dataclass and `Severity` enum used by every check
@@ -155,10 +164,12 @@ EVAL_DEV_SCHEMA_PREFIX   ← the participant's target.schema value from their pr
 
 - **ID 26 counts `raw_sales` twice** — once for each pipeline (source: `bronze_denormalized.raw_sales` and `bronze_normalized.raw_sales`). These are separate ingestion paths; the aggregate source count is not the number of unique raw records.
 - **ID 2 scores worst-case** — if multiple fact table candidates are found (tie in _sk count), all are checked and the worst is used. A tie is flagged in `detail` as `candidate_tie: true`.
-- **Empty-schema pre-flight** — before running IDs 2–7, 9, `run_checks.py` checks whether the target gold schema(s) have any tables. If all target gold schemas are empty, max-penalty `CheckResult` objects are substituted for every gold check without querying. This prevents vacuous PASSes when a participant's schemas haven't been materialized yet.
+- **Empty-schema pre-flight** — before running IDs 2–9, `run_checks.py` checks whether the target gold schema(s) have any tables. If all target gold schemas are empty, max-penalty `CheckResult` objects are substituted for every gold check without querying. This prevents vacuous PASSes when a participant's schemas haven't been materialized yet.
 - **ID 7 fact own-PK resolution** — to exclude the fact table's own surrogate key from the FK join check, the resolution order is: (1) postgres PRIMARY KEY constraint, (2) dbt `unique_key` (single-column only), (3) name-matching inference (strips `fact_`/`fct_`/`f_` prefix, appends `_sk`). When falling back to name-matching, an ASSUMPTION line is printed to terminal for the evaluator to verify.
 - **View materialization scores as SERIOUS on ID 3** — if the gold fact table is a view, it has no postgres PK constraint and dbt `unique_key` is not applicable. This is intentional: view materialization reflects a structural enforcement gap. It is not a false positive. ID 27 covers the broader organizational failure, but double-penalization was deliberately avoided: ID 27 max/serious bands are null; only moderate/minor remain.
-- **ID 8 (interdim FK) not yet implemented** — the check module is absent. It is not in `_GOLD_CHECK_IDS`, so no max-penalty substitution fires for it on empty schemas.
+- **ID 8 join path discovery** — uses shared column names between source and target dims to find alternative joins when the intended `_sk` FK is absent. Types are classified `sk > id > date > attribute`; a `date`-type column is treated as a good natural key (inherently atomic/unique per the QualEF notes). A non-unique `_id` column in the target downgrades to `brittle`. Join paths are configured in `DEFAULT_INTERDIM_PATHS`; pass custom paths via the `interdim_paths` argument for future experiments.
+- **ID 27 is not in `_GOLD_CHECK_IDS`** — its max penalty in the JSON is 0 (max/serious bands are null), so pre-flight substitution would produce a no-op. The check runs normally and passes gracefully when mart models are absent from postgres.
+- **ID 27 mart model discovery** — uses the parsed dbt project (`models` dict) to identify which postgres relations have `sublayer == 'mart'`. Both star and mart models land in the same gold schema (`d_gold`/`n_gold`), so the dbt project is the only reliable way to distinguish them. Mart and star models live under `gold/mart/` and `gold/star/` in the dbt model directory tree respectively.
 - **`DISTINCT *` works on views** — no special handling needed for fact tables materialised as views.
 - **`psycopg2` and `python-dotenv`** are transitive dependencies of the root environment — do not `poetry add` them again.
 

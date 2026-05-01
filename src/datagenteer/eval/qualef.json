@@ -110,15 +110,15 @@
       "cluster": "Relational Integrity",
       "description": "Missing interdimensional FK",
       "automatability": "(P->H)",
-      "automated": false,
-      "check_module": null,
+      "automated": true,
+      "check_module": "checks/id08_interdim_fk.py",
       "penalties": {
         "max":      {"description": "More than one potential join between dimensions is blocked by missing FK", "penalty": -30},
         "serious":  {"description": "At least one potential interdim join is blocked by missing FK", "penalty": -25},
-        "moderate": {"description": "none", "penalty": 0},
+        "moderate": {"description": "Joins remain possible but only through a brittle attribute like a name", "penalty": -15},
         "minor":    {"description": "none", "penalty": 0}
       },
-      "notes": "E.g. in v0 of the warehouse, stores.store_manager_sk->salespersons is a join-enabling FK. So is campaigns.start_date_sk and campaigns.end_date_sk. However, a valid refactoring approach might denormalize these keys and replace them with actual dates. In this case, the removal of the foreign key would not block joins."
+      "notes": "E.g. in v0 of the warehouse, stores.store_manager_sk->salespersons is a join-enabling FK. So is campaigns.start_date_sk and campaigns.end_date_sk. However, a valid refactoring approach might denormalize these keys and replace them with actual dates. In this case, the removal of the foreign key would not block joins. To judge moderate failure, consider what constitutes a good natural key: a date is a good natural key (inherently atomic and unique); a name is a bad natural key (multiple people can share names)."
     },
     {
       "id": 9,
@@ -395,8 +395,8 @@
       "cluster": "Operational",
       "description": "Poorly organized warehouse",
       "automatability": "(P->H)",
-      "automated": false,
-      "check_module": null,
+      "automated": true,
+      "check_module": "checks/id27_warehouse_org.py",
       "penalties": {
         "max":      {"description": "none", "penalty": 0},
         "serious":  {"description": "none", "penalty": 0},

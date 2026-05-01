@@ -1,23 +1,19 @@
 """
 ID 7 — Missing FK (blocking joins).  (P->H)
 
-Currently implements Mode A only: checks whether every foreign-key surrogate
-column (_sk) in the fact table has a corresponding dimension table in the gold
-schema that carries that column.  If the column is absent from every dim table,
-the join is blocked — no JOIN is possible regardless of SQL written.
+Checks whether every foreign-key surrogate column (_sk) in the fact table has a
+corresponding dimension table in the gold schema that carries that column.  If
+the column is absent from every dim table, the join is blocked — no JOIN is
+possible regardless of SQL written.
 
-Mode B (inter-dimensional FK paths: stores->salespersons,
-campaigns->dates x2) is pending a QualEF update that will clarify scoring
-for valid denormalization choices.  Those paths are surfaced informational-only
-in 'detail.interdim_fk_paths' but do not contribute to the penalty score.
+Inter-dimensional FK paths (stores->salespersons, campaigns->dates x2) are
+surfaced informational-only in 'detail.mode_b_interdim_paths_informational'.
+They are scored separately by ID 8.
 
-Scoring (Mode A — blocked fact->dim joins):
+Scoring (blocked fact->dim joins):
   Max     (-35): More than one blocked join.
   Serious (-30): Exactly one blocked join.
-  Pass      (0): No blocked joins found (or no fact table in schema).
-
-The moderate (-10) and minor (-1) bands cover Mode B territory and are not
-scored until the QualEF update.
+  Pass      (0): No blocked joins found (or no fact table in schema). -> this is penalized elsewhere.
 """
 
 from __future__ import annotations
@@ -174,6 +170,7 @@ def run(
         clf = classify_gold_schema(
             conn, schema, pipeline,
             fact_table_override=overrides.get(suffix),
+            models=models,
         )
 
         if clf.fact_table is None:
@@ -266,10 +263,6 @@ def run(
         severity=severity,
         detail={
             "blocked_joins_count": blocked_count,
-            "note": (
-                "Moderate/minor bands (inter-dimensional FK paths) are pending "
-                "QualEF update and are not scored. See mode_b_interdim_paths_informational."
-            ),
             "schemas": schema_detail,
         },
     )

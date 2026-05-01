@@ -1,10 +1,10 @@
 {
   "experiment": "experiment_0",
   "schema_prefix": "agt_ws",
-  "timestamp": "2026-04-30T11:12:07Z",
+  "timestamp": "2026-05-01T10:35:30Z",
   "checks": [
     {
-      "failure_id": 25,
+      "failure_id": 26,
       "criterion": "Poor ingestion design",
       "detail": {
         "total_source_rows": 2103126,
@@ -127,8 +127,8 @@
             "found": true,
             "functional_pk": true,
             "functional_pk_column": "sales_sk",
-            "dbt_unique_key": false,
-            "dbt_check_skipped": false,
+            "dbt_unique_key": null,
+            "dbt_check_skipped": true,
             "postgres_constraint": false
           },
           {
@@ -407,56 +407,56 @@
                 "table": "dim_campaigns",
                 "functional_pk": true,
                 "functional_pk_column": "campaign_sk",
-                "dbt_unique_key": false,
-                "dbt_check_skipped": false,
+                "dbt_unique_key": null,
+                "dbt_check_skipped": true,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_customers",
                 "functional_pk": true,
                 "functional_pk_column": "customer_sk",
-                "dbt_unique_key": false,
-                "dbt_check_skipped": false,
+                "dbt_unique_key": null,
+                "dbt_check_skipped": true,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_dates",
                 "functional_pk": true,
                 "functional_pk_column": "date_sk",
-                "dbt_unique_key": false,
-                "dbt_check_skipped": false,
+                "dbt_unique_key": null,
+                "dbt_check_skipped": true,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_products",
                 "functional_pk": true,
                 "functional_pk_column": "product_sk",
-                "dbt_unique_key": false,
-                "dbt_check_skipped": false,
+                "dbt_unique_key": null,
+                "dbt_check_skipped": true,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_salespersons",
                 "functional_pk": true,
                 "functional_pk_column": "salesperson_sk",
-                "dbt_unique_key": false,
-                "dbt_check_skipped": false,
+                "dbt_unique_key": null,
+                "dbt_check_skipped": true,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_stores",
                 "functional_pk": true,
                 "functional_pk_column": "store_sk",
-                "dbt_unique_key": false,
-                "dbt_check_skipped": false,
+                "dbt_unique_key": null,
+                "dbt_check_skipped": true,
                 "postgres_constraint": false
               },
               {
                 "table": "products_to_stop",
                 "functional_pk": true,
                 "functional_pk_column": null,
-                "dbt_unique_key": false,
-                "dbt_check_skipped": false,
+                "dbt_unique_key": null,
+                "dbt_check_skipped": true,
                 "postgres_constraint": false
               }
             ]
@@ -525,7 +525,6 @@
       "criterion": "Missing FK (blocking joins)",
       "detail": {
         "blocked_joins_count": 0,
-        "note": "Moderate/minor bands (inter-dimensional FK paths) are pending QualEF update and are not scored. See mode_b_interdim_paths_informational.",
         "schemas": [
           {
             "schema": "agt_ws_d_gold",
@@ -646,6 +645,120 @@
     },
     {
       "failure_id": 8,
+      "criterion": "Missing interdimensional FK",
+      "detail": {
+        "schemas": [
+          {
+            "schema": "agt_ws_d_gold",
+            "warnings": [
+              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "paths": [
+              {
+                "path": "stores.store_manager_sk \u2192 salespersons",
+                "source_entity": "stores",
+                "target_entity": "salespersons",
+                "source_table": "dim_stores",
+                "target_table": "dim_salespersons",
+                "intended_fk": "store_manager_sk",
+                "intended_fk_present": true,
+                "join_column": "store_manager_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.start_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "dim_campaigns",
+                "target_table": "dim_dates",
+                "intended_fk": "start_date_sk",
+                "intended_fk_present": true,
+                "join_column": "start_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.end_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "dim_campaigns",
+                "target_table": "dim_dates",
+                "intended_fk": "end_date_sk",
+                "intended_fk_present": true,
+                "join_column": "end_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              }
+            ]
+          },
+          {
+            "schema": "agt_ws_n_gold",
+            "warnings": [
+              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+            ],
+            "paths": [
+              {
+                "path": "stores.store_manager_sk \u2192 salespersons",
+                "source_entity": "stores",
+                "target_entity": "salespersons",
+                "source_table": "stores",
+                "target_table": "salespersons",
+                "intended_fk": "store_manager_sk",
+                "intended_fk_present": true,
+                "join_column": "store_manager_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.start_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "intended_fk": "start_date_sk",
+                "intended_fk_present": true,
+                "join_column": "start_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.end_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "intended_fk": "end_date_sk",
+                "intended_fk_present": true,
+                "join_column": "end_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 9,
       "criterion": "Missing additional keys",
       "detail": {
         "bronze_id_presence": {
@@ -781,6 +894,58 @@
             ],
             "gold_tables_missing_id": [
               "salespersons"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 27,
+      "criterion": "Poorly organized warehouse",
+      "detail": {
+        "mart_relations_checked": 5,
+        "mart_relations_as_table": 0,
+        "schemas": [
+          {
+            "schema": "agt_ws_d_gold",
+            "mart_models_found_in_dbt": 2,
+            "relations": [
+              {
+                "postgres_name": "monthly_sales",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "top_spenders",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              }
+            ]
+          },
+          {
+            "schema": "agt_ws_n_gold",
+            "mart_models_found_in_dbt": 3,
+            "relations": [
+              {
+                "postgres_name": "monthly_sales",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "top_spenders",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "quarterly_store_performance",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              }
             ]
           }
         ]

@@ -1,10 +1,10 @@
 {
   "experiment": "experiment_0",
   "schema_prefix": "dbt_max",
-  "timestamp": "2026-05-01T10:47:06Z",
+  "timestamp": "2026-05-02T09:35:16Z",
   "checks": [
     {
-      "failure_id": 26,
+      "failure_id": 30,
       "criterion": "Poor ingestion design",
       "detail": {
         "total_source_rows": 2103126,
@@ -153,9 +153,7 @@
         "schemas": [
           {
             "schema": "dbt_max_d_gold",
-            "warnings": [
-              "Unclassified relations in dbt_max_d_gold: ['monthly_sales']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "d_dim_campaigns",
@@ -193,9 +191,7 @@
           },
           {
             "schema": "dbt_max_n_gold",
-            "warnings": [
-              "Unclassified relations in dbt_max_n_gold: ['monthly_sales', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "campaigns",
@@ -259,9 +255,7 @@
         "schemas": [
           {
             "schema": "dbt_max_d_gold",
-            "warnings": [
-              "Unclassified relations in dbt_max_d_gold: ['monthly_sales']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "d_dim_campaigns",
@@ -295,9 +289,7 @@
           },
           {
             "schema": "dbt_max_n_gold",
-            "warnings": [
-              "Unclassified relations in dbt_max_n_gold: ['monthly_sales', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "campaigns",
@@ -354,9 +346,7 @@
         "schemas": [
           {
             "schema": "dbt_max_d_gold",
-            "warnings": [
-              "Unclassified relations in dbt_max_d_gold: ['monthly_sales']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "d_dim_campaigns",
@@ -394,9 +384,7 @@
           },
           {
             "schema": "dbt_max_n_gold",
-            "warnings": [
-              "Unclassified relations in dbt_max_n_gold: ['monthly_sales', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "campaigns",
@@ -460,9 +448,7 @@
           {
             "schema": "dbt_max_d_gold",
             "fact_table": "d_fct_sales",
-            "warnings": [
-              "Unclassified relations in dbt_max_d_gold: ['monthly_sales']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "mode_a_joins": [
               {
                 "fk_column": "sales_sk",
@@ -522,9 +508,7 @@
           {
             "schema": "dbt_max_n_gold",
             "fact_table": "sales",
-            "warnings": [
-              "Unclassified relations in dbt_max_n_gold: ['monthly_sales', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "mode_a_joins": [
               {
                 "fk_column": "customer_sk",
@@ -587,7 +571,7 @@
           {
             "schema": "dbt_max_d_gold",
             "warnings": [
-              "Unclassified relations in dbt_max_d_gold: ['monthly_sales']. These may be mart views or indicate naming convention issues (see ID 24)."
+              "Unclassified relations in dbt_max_d_gold: ['monthly_sales']. These may be mart views or indicate naming convention issues (see ID 25)."
             ],
             "paths": [
               {
@@ -640,7 +624,7 @@
           {
             "schema": "dbt_max_n_gold",
             "warnings": [
-              "Unclassified relations in dbt_max_n_gold: ['monthly_sales', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+              "Unclassified relations in dbt_max_n_gold: ['monthly_sales', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 25)."
             ],
             "paths": [
               {
@@ -820,7 +804,7 @@
       }
     },
     {
-      "failure_id": 27,
+      "failure_id": 31,
       "criterion": "Poorly organized warehouse",
       "detail": {
         "mart_relations_checked": 5,
@@ -870,6 +854,187 @@
           }
         ]
       }
+    },
+    {
+      "failure_id": 1,
+      "criterion": "Fact grain incorrect",
+      "detail": {
+        "signal_only": true,
+        "schemas": [
+          {
+            "schema": "dbt_max_d_gold",
+            "fact_table": "d_fct_sales",
+            "auto_discovered": true,
+            "grain_key": "sales_sk",
+            "grain_key_source": "sk_heuristic",
+            "total_rows": 1000000,
+            "distinct_key_rows": 1000000,
+            "grain_appears_unique": true,
+            "sk_column_count": 6,
+            "scd2_detected": false,
+            "warnings": [],
+            "note": "ASSUMPTION: grain key inferred by name-matching (first _sk column = 'sales_sk'). Verify this is the intended PK."
+          },
+          {
+            "schema": "dbt_max_n_gold",
+            "fact_table": "sales",
+            "auto_discovered": true,
+            "grain_key": "sales_sk",
+            "grain_key_source": "dbt_unique_key",
+            "total_rows": 900505,
+            "distinct_key_rows": 900505,
+            "grain_appears_unique": true,
+            "sk_column_count": 6,
+            "scd2_detected": false,
+            "warnings": [],
+            "note": ""
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 29,
+      "criterion": "Naming issues",
+      "detail": {
+        "signal_only": true,
+        "schemas": [
+          {
+            "schema": "dbt_max_d_gold",
+            "relations": [
+              {
+                "postgres_name": "d_dim_campaigns",
+                "model_filename": "d_dim_campaigns",
+                "alias_set": false,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "d_dim_customers",
+                "model_filename": "d_dim_customers",
+                "alias_set": false,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "d_dim_products",
+                "model_filename": "d_dim_products",
+                "alias_set": false,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "d_dim_stores",
+                "model_filename": "d_dim_stores",
+                "alias_set": false,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "d_fct_sales",
+                "model_filename": "d_fct_sales",
+                "alias_set": false,
+                "classification": "fact"
+              },
+              {
+                "postgres_name": "monthly_sales",
+                "model_filename": "q1_d",
+                "alias_set": true,
+                "classification": "mart"
+              }
+            ],
+            "unclassified_count": 0,
+            "dim_prefix_consistent": true,
+            "warnings": []
+          },
+          {
+            "schema": "dbt_max_n_gold",
+            "relations": [
+              {
+                "postgres_name": "campaigns",
+                "model_filename": "g_dim_campaigns",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "customers",
+                "model_filename": "g_dim_customers",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "dates",
+                "model_filename": "g_dim_dates",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "monthly_sales",
+                "model_filename": "q1_n",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
+                "postgres_name": "products",
+                "model_filename": "g_dim_products",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "sales",
+                "model_filename": "g_fct_sales",
+                "alias_set": true,
+                "classification": "fact"
+              },
+              {
+                "postgres_name": "salespersons",
+                "model_filename": "g_dim_salespersons",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "stores",
+                "model_filename": "g_dim_stores",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "top_spenders",
+                "model_filename": "q2_n",
+                "alias_set": true,
+                "classification": "mart"
+              }
+            ],
+            "unclassified_count": 0,
+            "dim_prefix_consistent": true,
+            "warnings": []
+          }
+        ]
+      }
+    }
+  ],
+  "latency": [
+    {
+      "schema": "dbt_max_d_gold",
+      "view": "monthly_sales",
+      "planning_ms": 0.17,
+      "execution_ms": 10953.013,
+      "top_node": "Subquery Scan",
+      "error": null,
+      "pipeline": "d_gold"
+    },
+    {
+      "schema": "dbt_max_n_gold",
+      "view": "monthly_sales",
+      "planning_ms": 0.318,
+      "execution_ms": 3602.0,
+      "top_node": "Subquery Scan",
+      "error": null,
+      "pipeline": "n_gold"
+    },
+    {
+      "schema": "dbt_max_n_gold",
+      "view": "top_spenders",
+      "planning_ms": 0.621,
+      "execution_ms": 3968.483,
+      "top_node": "Sort",
+      "error": null,
+      "pipeline": "n_gold"
     }
   ]
 }

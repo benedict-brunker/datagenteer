@@ -1,5 +1,5 @@
 """
-ID 29 — Naming issues (signal only).
+ID 30 — Naming issues (signal only).
 
 Surfaces gold-schema naming patterns for the human reviewer to identify
 inconsistencies between model filenames, postgres relation names, and expected
@@ -107,7 +107,7 @@ def run(
         })
 
     return CheckResult(
-        failure_id=29,
+        failure_id=30,
         criterion="Naming issues",
         penalty=0,
         severity=Severity.NONE,

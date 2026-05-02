@@ -1,5 +1,5 @@
 """
-ID 31 — Poorly organized warehouse.
+ID 32 — Poorly organized warehouse.
 
 Checks that gold-layer mart models are materialized as views, not persistent
 tables.  Star schema models (gold/star/) should be persistent tables; mart
@@ -44,7 +44,7 @@ def run(
 ) -> CheckResult:
     if models is None:
         return CheckResult(
-            failure_id=31,
+            failure_id=32,
             criterion="Poorly organized warehouse",
             penalty=0,
             severity=Severity.NONE,

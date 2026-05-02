@@ -270,7 +270,7 @@ def _fmt_id1(detail: dict) -> str:
     return "\n\n".join(parts)
 
 
-def _fmt_id29(detail: dict) -> str:
+def _fmt_id30(detail: dict) -> str:
     parts = []
     for s in detail.get("schemas", []):
         section = [f"**{s['schema']}**"]
@@ -296,7 +296,7 @@ def _fmt_id29(detail: dict) -> str:
     return "\n\n".join(parts)
 
 
-def _fmt_id30(detail: dict) -> str:
+def _fmt_id31(detail: dict) -> str:
     rows = ["| Source | Target | Source Rows | Ingested Rows | Not Ingested % |",
             "|--------|--------|------------|--------------|---------------|"]
     for t in detail.get("tables", []):

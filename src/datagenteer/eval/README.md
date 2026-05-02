@@ -38,8 +38,9 @@ Results are written to `evaluation/results/<experiment>/`:
 | File | Contents |
 |------|----------|
 | `<schema_prefix>.csv` | One row per check — suitable for aggregation across participants |
-| `<schema_prefix>_detail.json` | Full diagnostic data for each check |
+| `<schema_prefix>_detail.json` | Full diagnostic data for each check, plus mart view latency records |
 | `<schema_prefix>_summary.md` | Human-readable report for the evaluator |
+| `<schema_prefix>_latency.csv` | One row per mart view: planning ms, execution ms, top query plan node |
 
 ---
 
@@ -152,6 +153,29 @@ IDs 1, 5 (partial), 7 (partial), 8 (partial), 10–25, 27 (partial) require huma
 
 ---
 
+## Mart View Latency
+
+In addition to the QualEF penalty checks, the module measures execution latency for every gold mart view (models in the `gold/mart/` sublayer of the participant's dbt project).
+
+For each mart view the module runs:
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT * FROM <schema>.<view>
+```
+
+The query executes twice; the second (warm-cache) result is recorded. This captures:
+
+| Column | Meaning |
+|--------|---------|
+| `planning_ms` | Time PostgreSQL spent constructing the query plan |
+| `execution_ms` | Actual execution time |
+| `top_node` | The outermost plan node type (e.g. `Hash Join`, `Seq Scan`) |
+| `error` | Error message if the view failed to execute, otherwise empty |
+
+Results appear in `_latency.csv` and in the `## Mart View Latency` section of `_summary.md`. If a mart view is defined in dbt but not yet materialised in the database, it is skipped with a warning.
+
+---
+
 ## Reading the Summary Report
 
 The `_summary.md` file is the primary output for a human evaluator. It contains:
@@ -161,6 +185,7 @@ The `_summary.md` file is the primary output for a human evaluator. It contains:
    - The penalty band description from the QualEF
    - A diagnostic table drawn from the check's raw findings
 3. **Passed Checks** — brief list of checks with no penalty
+4. **Mart View Latency** — execution timing for each gold mart view
 
 ### Severity levels
 

@@ -1,7 +1,7 @@
 {
   "experiment": "experiment_0",
   "schema_prefix": "agt_ws",
-  "timestamp": "2026-05-01T10:35:30Z",
+  "timestamp": "2026-05-02T01:49:11Z",
   "checks": [
     {
       "failure_id": 26,
@@ -127,8 +127,8 @@
             "found": true,
             "functional_pk": true,
             "functional_pk_column": "sales_sk",
-            "dbt_unique_key": null,
-            "dbt_check_skipped": true,
+            "dbt_unique_key": false,
+            "dbt_check_skipped": false,
             "postgres_constraint": false
           },
           {
@@ -153,9 +153,7 @@
         "schemas": [
           {
             "schema": "agt_ws_d_gold",
-            "warnings": [
-              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "dim_campaigns",
@@ -217,9 +215,7 @@
           },
           {
             "schema": "agt_ws_n_gold",
-            "warnings": [
-              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "campaigns",
@@ -283,9 +279,7 @@
         "schemas": [
           {
             "schema": "agt_ws_d_gold",
-            "warnings": [
-              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "dim_campaigns",
@@ -340,9 +334,7 @@
           },
           {
             "schema": "agt_ws_n_gold",
-            "warnings": [
-              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "campaigns",
@@ -399,73 +391,69 @@
         "schemas": [
           {
             "schema": "agt_ws_d_gold",
-            "warnings": [
-              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "dim_campaigns",
                 "functional_pk": true,
                 "functional_pk_column": "campaign_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_customers",
                 "functional_pk": true,
                 "functional_pk_column": "customer_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_dates",
                 "functional_pk": true,
                 "functional_pk_column": "date_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_products",
                 "functional_pk": true,
                 "functional_pk_column": "product_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_salespersons",
                 "functional_pk": true,
                 "functional_pk_column": "salesperson_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_stores",
                 "functional_pk": true,
                 "functional_pk_column": "store_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "products_to_stop",
                 "functional_pk": true,
                 "functional_pk_column": null,
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": false,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               }
             ]
           },
           {
             "schema": "agt_ws_n_gold",
-            "warnings": [
-              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "campaigns",
@@ -529,9 +517,7 @@
           {
             "schema": "agt_ws_d_gold",
             "fact_table": "fact_sales",
-            "warnings": [
-              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "mode_a_joins": [
               {
                 "fk_column": "customer_sk",
@@ -586,9 +572,7 @@
           {
             "schema": "agt_ws_n_gold",
             "fact_table": "sales",
-            "warnings": [
-              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
-            ],
+            "warnings": [],
             "mode_a_joins": [
               {
                 "fk_column": "customer_sk",
@@ -651,7 +635,7 @@
           {
             "schema": "agt_ws_d_gold",
             "warnings": [
-              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+              "Unclassified relations in agt_ws_d_gold: ['campaign_effectiveness', 'location_demand', 'monthly_sales', 'q3_d', 'salesperson_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 25)."
             ],
             "paths": [
               {
@@ -704,7 +688,7 @@
           {
             "schema": "agt_ws_n_gold",
             "warnings": [
-              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 24)."
+              "Unclassified relations in agt_ws_n_gold: ['monthly_sales', 'quarterly_store_performance', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 25)."
             ],
             "paths": [
               {
@@ -903,12 +887,12 @@
       "failure_id": 27,
       "criterion": "Poorly organized warehouse",
       "detail": {
-        "mart_relations_checked": 5,
+        "mart_relations_checked": 10,
         "mart_relations_as_table": 0,
         "schemas": [
           {
             "schema": "agt_ws_d_gold",
-            "mart_models_found_in_dbt": 2,
+            "mart_models_found_in_dbt": 7,
             "relations": [
               {
                 "postgres_name": "monthly_sales",
@@ -918,6 +902,36 @@
               },
               {
                 "postgres_name": "top_spenders",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "q3_d",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "salesperson_performance",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "location_demand",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "products_to_stop",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "campaign_effectiveness",
                 "found_in_db": true,
                 "table_type": "VIEW",
                 "is_table": false

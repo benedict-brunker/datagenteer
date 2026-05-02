@@ -311,6 +311,22 @@ def _failure_sections(results: list[CheckResult], qualef: dict) -> str:
     return "\n\n---\n\n".join(parts)
 
 
+def _latency_section(records: list[dict]) -> str:
+    if not records:
+        return "_No mart views found._"
+    rows = [
+        "| Schema | View | Planning (ms) | Execution (ms) | Top Node | Error |",
+        "|--------|------|--------------|----------------|----------|-------|",
+    ]
+    for r in records:
+        plan  = f"{r['planning_ms']:.1f}"  if r["planning_ms"]  is not None else "—"
+        exec_ = f"{r['execution_ms']:.1f}" if r["execution_ms"] is not None else "—"
+        node  = r["top_node"] or "—"
+        err   = r["error"]   or "—"
+        rows.append(f"| {r['schema']} | {r['view']} | {plan} | {exec_} | {node} | {err} |")
+    return "\n".join(rows)
+
+
 def _passed_list(results: list[CheckResult]) -> str:
     passed = [r for r in results if r.passed()]
     if not passed:
@@ -331,6 +347,7 @@ def generate(
     schema_prefix: str,
     timestamp: str,
     qualef: dict[int, dict],
+    latency_records: list[dict] | None = None,
 ) -> str:
     total = sum(r.penalty for r in results)
     lines = [
@@ -349,6 +366,10 @@ def generate(
         "## Passed Checks",
         "",
         _passed_list(results),
+        "",
+        "## Mart View Latency",
+        "",
+        _latency_section(latency_records if latency_records is not None else []),
         "",
     ]
     return "\n".join(lines)

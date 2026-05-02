@@ -35,7 +35,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -43,7 +42,7 @@ from .config import load_config
 from .db import get_connection, list_tables
 from .results import CheckResult, Severity
 from .dbt_parser import parse_project
-from . import markdown_report
+from . import markdown_report, latency
 from .checks import (
     id26_ingestion,
     id02_duplicates,
@@ -106,7 +105,8 @@ def _write_results(
     schema_prefix: str,
     results_root: Path,
     qualef: dict[int, dict] | None = None,
-) -> tuple[Path, Path, Path]:
+    latency_records: list[dict] | None = None,
+) -> tuple[Path, Path, Path, Path | None]:
     if qualef is None:
         qualef = _load_qualef_index()
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -152,14 +152,39 @@ def _write_results(
             for r in results
         ],
     }
+    if latency_records is not None:
+        detail_payload["latency"] = latency_records
+
     with open(json_path, "w") as f:
         json.dump(detail_payload, f, indent=2)
 
-    md_content = markdown_report.generate(results, experiment, schema_prefix, timestamp, qualef)
+    md_content = markdown_report.generate(
+        results, experiment, schema_prefix, timestamp, qualef,
+        latency_records=latency_records,
+    )
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(md_content)
 
-    return csv_path, json_path, md_path
+    lat_path: Path | None = None
+    if latency_records:
+        lat_path = out_dir / f"{schema_prefix}_latency.csv"
+        lat_fields = [
+            "experiment", "schema_prefix", "timestamp",
+            "pipeline", "schema", "view",
+            "planning_ms", "execution_ms", "top_node", "error",
+        ]
+        with open(lat_path, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=lat_fields, extrasaction="ignore")
+            writer.writeheader()
+            for rec in latency_records:
+                writer.writerow({
+                    "experiment": experiment,
+                    "schema_prefix": schema_prefix,
+                    "timestamp": timestamp,
+                    **rec,
+                })
+
+    return csv_path, json_path, md_path, lat_path
 
 
 def main(
@@ -216,6 +241,7 @@ def main(
             return r
 
         results: list[CheckResult] = []
+        latency_records: list[dict] = []
         results.append(_run(id26_ingestion.run, config, conn))
 
         if all_gold_empty:
@@ -243,15 +269,22 @@ def main(
             results.append(_run(id27_warehouse_org.run, config, conn,
                                 models=models, pipelines=pipelines))
 
+        latency_records = latency.collect_latency(
+            conn, models, config, target_gold_pipelines,
+        )
+
     total_penalty = sum(r.penalty for r in results)
     print(f"\nTotal penalty: {total_penalty}")
 
-    csv_path, json_path, md_path = _write_results(
-        results, experiment, config.dev_schema_prefix, results_root, qualef=qualef
+    csv_path, json_path, md_path, lat_path = _write_results(
+        results, experiment, config.dev_schema_prefix, results_root,
+        qualef=qualef, latency_records=latency_records,
     )
     print(f"Results → {csv_path}")
     print(f"Detail  → {json_path}")
     print(f"Summary → {md_path}")
+    if lat_path:
+        print(f"Latency → {lat_path}")
 
 
 if __name__ == "__main__":

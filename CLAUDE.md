@@ -97,7 +97,7 @@ The full framework is at `evaluation/Qualitative_Evaluation_Framework_v1.xlsx` (
 
 ### Running checks
 
-The module requires `PYTHONPATH=src`. Run from the repo root via `poetry run`. **`--dbt-project-path` is required** — the program exits immediately if omitted.
+Run from the repo root via `poetry run`. **`--dbt-project-path` is required** — the program exits immediately if omitted.
 
 ```bash
 # Typical run — restrict to denormalized pipeline (experiment 0 only touches d_gold)
@@ -127,9 +127,11 @@ poetry run python -m datagenteer.eval.run_checks \
 
 Results are written to `evaluation/results/<experiment>/`:
 - `<schema_prefix>.csv` — one row per check, columns matching the QualEF Scoring Template plus run metadata
-- `<schema_prefix>_detail.json` — full diagnostic blobs for each check
+- `<schema_prefix>_detail.json` — full diagnostic blobs for each check, plus a `"latency"` key with mart view timing records
+- `<schema_prefix>_summary.md` — human-readable report for the evaluator, including a Mart View Latency section
+- `<schema_prefix>_latency.csv` — one row per mart view: `pipeline, schema, view, planning_ms, execution_ms, top_node, error`
 
-The `EVAL_DEV_SCHEMA_PREFIX` from the `.env` file is used as the filename stem, so each participant's run produces a distinct file within the experiment folder.
+The `--schema-prefix` CLI argument is used as the filename stem, so each participant's run produces a distinct set of files within the experiment folder.
 
 ### Environment variables (`EVAL_` prefix avoids collision with agent vars)
 
@@ -158,7 +160,8 @@ The schema prefix is **not** read from the env file — it must be supplied as `
 - `results.py` — `CheckResult` dataclass and `Severity` enum used by every check
 - `db.py` — all postgres query helpers (`list_tables`, `get_sk_columns`, `find_fact_table_candidates`, etc.)
 - `dbt_parser.py` — regex parser for dbt `.sql` config blocks (`unique_key`, `alias`, `materialized`); requires `--dbt-project-path`
-- `schema_inspector.py` — classifies gold-layer relations as fact / dim / unclassified using naming heuristics with optional interactive fallback; `KNOWN_DIM_ENTITIES` is the set to extend when new dimensions are added
+- `schema_inspector.py` — classifies gold-layer relations as fact / dim / unclassified using naming heuristics with optional interactive fallback; accepts a `models` dict to silently skip known mart relations; `KNOWN_DIM_ENTITIES` is the set to extend when new dimensions are added
+- `latency.py` — quantitative supplement: times each gold mart view using `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`; runs twice per view and records the second (warm-cache) measurement; writes `_latency.csv` and appends a section to `_summary.md`
 
 ### Key design notes
 
@@ -171,6 +174,7 @@ The schema prefix is **not** read from the env file — it must be supplied as `
 - **ID 27 is not in `_GOLD_CHECK_IDS`** — its max penalty in the JSON is 0 (max/serious bands are null), so pre-flight substitution would produce a no-op. The check runs normally and passes gracefully when mart models are absent from postgres.
 - **ID 27 mart model discovery** — uses the parsed dbt project (`models` dict) to identify which postgres relations have `sublayer == 'mart'`. Both star and mart models land in the same gold schema (`d_gold`/`n_gold`), so the dbt project is the only reliable way to distinguish them. Mart and star models live under `gold/mart/` and `gold/star/` in the dbt model directory tree respectively.
 - **`DISTINCT *` works on views** — no special handling needed for fact tables materialised as views.
+- **Latency uses EXPLAIN ANALYZE, not wall-clock timing** — mart views are SELECT-only so EXPLAIN ANALYZE is safe; it acquires no locks that would affect other queries. If a view errors during execution (e.g. broken JOIN from a missing underlying table), the connection is rolled back and the error is recorded as `null` timing with an error message.
 - **`psycopg2` and `python-dotenv`** are transitive dependencies of the root environment — do not `poetry add` them again.
 
 ### Adding a new check

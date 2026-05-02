@@ -44,7 +44,7 @@ from .results import CheckResult, Severity
 from .dbt_parser import parse_project
 from . import markdown_report, latency
 from .checks import (
-    id26_ingestion,
+    id01_fact_grain,
     id02_duplicates,
     id03_fact_pk,
     id04_dim_grain,
@@ -53,7 +53,9 @@ from .checks import (
     id07_missing_fk,
     id08_interdim_fk,
     id09_additional_keys,
-    id27_warehouse_org,
+    id29_naming,
+    id30_ingestion,
+    id31_warehouse_org,
 )
 
 _QUALEF_PATH = Path(__file__).parent / "qualef.json"
@@ -242,7 +244,7 @@ def main(
 
         results: list[CheckResult] = []
         latency_records: list[dict] = []
-        results.append(_run(id26_ingestion.run, config, conn))
+        results.append(_run(id30_ingestion.run, config, conn))
 
         if all_gold_empty:
             for cid in _GOLD_CHECK_IDS:
@@ -266,15 +268,21 @@ def main(
                                 pipelines=pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id09_additional_keys.run, config, conn,
                                 pipelines=pipelines))
-            results.append(_run(id27_warehouse_org.run, config, conn,
+            results.append(_run(id31_warehouse_org.run, config, conn,
                                 models=models, pipelines=pipelines))
+
+        # Signal checks always run regardless of gold schema state.
+        results.append(_run(id01_fact_grain.run, config, conn, models=models,
+                            pipelines=pipelines, fact_table_overrides=fact_overrides))
+        results.append(_run(id29_naming.run, config, conn,
+                            models=models, pipelines=pipelines))
 
         latency_records = latency.collect_latency(
             conn, models, config, target_gold_pipelines,
         )
 
     total_penalty = sum(r.penalty for r in results)
-    print(f"\nTotal penalty: {total_penalty}")
+    print(f"\nTotal penalty: {total_penalty}  |  Score: {500 + total_penalty} / 500")
 
     csv_path, json_path, md_path, lat_path = _write_results(
         results, experiment, config.dev_schema_prefix, results_root,

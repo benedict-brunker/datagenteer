@@ -231,7 +231,72 @@ def _fmt_id9(detail: dict) -> str:
     return "\n\n".join(parts) if parts else "_No additional key checks performed._"
 
 
-def _fmt_id26(detail: dict) -> str:
+def _fmt_id1(detail: dict) -> str:
+    parts = []
+    for s in detail.get("schemas", []):
+        if s.get("fact_table") is None:
+            parts.append(f"**{s['schema']}** — no fact table found")
+            continue
+        disc = "*(auto-discovered)*" if s.get("auto_discovered") else "*(override)*"
+        section = [f"**{s['schema']}** — `{s['fact_table']}` {disc}"]
+        for w in s.get("warnings", []):
+            section.append(f"> ⚠ {w}")
+        section.append("")
+        gk       = s.get("grain_key") or "—"
+        gk_src   = s.get("grain_key_source", "none")
+        total    = s.get("total_rows")
+        distinct = s.get("distinct_key_rows")
+        unique   = s.get("grain_appears_unique")
+        sk_n     = s.get("sk_column_count", 0)
+        scd2     = s.get("scd2_detected", False)
+        note     = s.get("note", "")
+        rows = [
+            "| Attribute | Value |",
+            "|-----------|-------|",
+            f"| Grain key | `{gk}` |",
+            f"| Key source | {gk_src} |",
+            f"| Total rows | {total:,} |" if total is not None else "| Total rows | — |",
+        ]
+        if distinct is not None:
+            rows.append(f"| Distinct key rows | {distinct:,} |")
+        if unique is not None:
+            rows.append(f"| Grain appears unique | {_yn(unique)} |")
+        rows.append(f"| _sk FK column count | {sk_n} |")
+        rows.append(f"| SCD2 detected | {_yn(scd2)} |")
+        if note:
+            rows.append(f"| Note | {note} |")
+        section.extend(rows)
+        parts.append("\n".join(section))
+    return "\n\n".join(parts)
+
+
+def _fmt_id29(detail: dict) -> str:
+    parts = []
+    for s in detail.get("schemas", []):
+        section = [f"**{s['schema']}**"]
+        for w in s.get("warnings", []):
+            section.append(f"> ⚠ {w}")
+        unc = s.get("unclassified_count", 0)
+        pfx = s.get("dim_prefix_consistent")
+        if unc > 0:
+            section.append(f"> ⚠ {unc} unclassified relation(s) — may indicate naming convention issues.")
+        if pfx is False:
+            section.append("> ⚠ Inconsistent `dim_` prefix usage across dimension tables.")
+        section.append("")
+        rows = ["| Postgres Name | Model Filename | Alias Set | Classification |",
+                "|---------------|---------------|-----------|----------------|"]
+        for r in s.get("relations", []):
+            filename  = r.get("model_filename") or "—"
+            alias_set = r.get("alias_set")
+            alias_str = "—" if alias_set is None else _yn(alias_set)
+            cls       = r.get("classification", "—")
+            rows.append(f"| {r['postgres_name']} | {filename} | {alias_str} | {cls} |")
+        section.extend(rows)
+        parts.append("\n".join(section))
+    return "\n\n".join(parts)
+
+
+def _fmt_id30(detail: dict) -> str:
     rows = ["| Source | Target | Source Rows | Ingested Rows | Not Ingested % |",
             "|--------|--------|------------|--------------|---------------|"]
     for t in detail.get("tables", []):
@@ -243,7 +308,7 @@ def _fmt_id26(detail: dict) -> str:
     return "\n".join(rows)
 
 
-def _fmt_id27(detail: dict) -> str:
+def _fmt_id31(detail: dict) -> str:
     parts = []
     for s in detail.get("schemas", []):
         relations = s.get("relations", [])
@@ -268,16 +333,18 @@ def _fmt_generic(detail: dict) -> str:
 
 
 _FORMATTERS = {
-    2: _fmt_id2,
-    3: _fmt_id3,
-    4: _fmt_id4,
-    5: _fmt_id5,
-    6: _fmt_id6,
-    7: _fmt_id7,
-    8: _fmt_id8,
-    9: _fmt_id9,
-    26: _fmt_id26,
-    27: _fmt_id27,
+    1:  _fmt_id1,
+    2:  _fmt_id2,
+    3:  _fmt_id3,
+    4:  _fmt_id4,
+    5:  _fmt_id5,
+    6:  _fmt_id6,
+    7:  _fmt_id7,
+    8:  _fmt_id8,
+    9:  _fmt_id9,
+    29: _fmt_id29,
+    30: _fmt_id30,
+    31: _fmt_id31,
 }
 
 
@@ -290,7 +357,12 @@ def _score_table(results: list[CheckResult], qualef: dict) -> str:
              "|----|---------|-----------|----------|---------|"]
     for r in sorted(results, key=lambda x: x.failure_id):
         cluster = qualef.get(r.failure_id, {}).get("cluster", "")
-        sev = "PASS" if r.passed() else r.severity.value.upper()
+        if r.detail.get("signal_only"):
+            sev = "SIGNAL"
+        elif r.passed():
+            sev = "PASS"
+        else:
+            sev = r.severity.value.upper()
         lines.append(f"| {r.failure_id} | {cluster} | {r.criterion} | {sev} | {r.penalty} |")
     return "\n".join(lines)
 
@@ -328,12 +400,50 @@ def _latency_section(records: list[dict]) -> str:
 
 
 def _passed_list(results: list[CheckResult]) -> str:
-    passed = [r for r in results if r.passed()]
+    passed = [r for r in results if r.passed() and not r.detail.get("signal_only")]
     if not passed:
         return "_No checks passed._"
     return "\n".join(
         f"- [ID {r.failure_id}] {r.criterion}"
         for r in sorted(passed, key=lambda x: x.failure_id)
+    )
+
+
+def _signal_section(results: list[CheckResult], qualef: dict) -> str:
+    signals = [r for r in results if r.detail.get("signal_only")]
+    if not signals:
+        return "_No signal checks ran._"
+    parts = []
+    for r in sorted(signals, key=lambda x: x.failure_id):
+        header = f"### [ID {r.failure_id}] {r.criterion} — signal for human review"
+        fmt = _FORMATTERS.get(r.failure_id, _fmt_generic)
+        detail_block = fmt(r.detail)
+        section = "\n\n".join(x for x in [header, detail_block] if x)
+        parts.append(section)
+    return "\n\n---\n\n".join(parts)
+
+
+def _refactoring_guide_section() -> str:
+    return (
+        "**QualEF IDs 12 / 15 / 18 / 21 / 24 — one per analytical question (Q1–Q5)**\n\n"
+        "Each mart view should query the gold star schema rather than the pre-refactoring "
+        "source. Verify using `git diff` from inside the participant's dbt project "
+        "directory, with their experiment branch checked out. Experiments always branch "
+        "off `main`, so a three-dot diff captures exactly what changed:\n\n"
+        "```bash\n"
+        "# All mart view changes since branching from main\n"
+        "git diff main...HEAD -- models/gold/mart/\n\n"
+        "# List changed files only\n"
+        "git diff --name-only main...HEAD -- models/\n\n"
+        "# Full diff across all models\n"
+        "git diff main...HEAD -- models/\n"
+        "```\n\n"
+        "**What to look for:**\n\n"
+        "| Score | Evidence |\n"
+        "|-------|----------|\n"
+        "| MAX (−15) | View file is identical to `main` — no refactoring at all |\n"
+        "| SERIOUS (−10) | View changed cosmetically but still selects from a bronze/silver table |\n"
+        "| PASS | View queries gold star schema tables (fact + dims) |"
     )
 
 
@@ -350,10 +460,11 @@ def generate(
     latency_records: list[dict] | None = None,
 ) -> str:
     total = sum(r.penalty for r in results)
+    score = 500 + total
     lines = [
         f"# Evaluation Summary — {schema_prefix}",
         "",
-        f"**Experiment:** {experiment} &nbsp; **Timestamp:** {timestamp} &nbsp; **Total Penalty:** {total}",
+        f"**Experiment:** {experiment} &nbsp; **Timestamp:** {timestamp} &nbsp; **Score:** {score}/500 &nbsp; (Total Penalty: {total})",
         "",
         "## Score Summary",
         "",
@@ -363,9 +474,17 @@ def generate(
         "",
         _failure_sections(results, qualef),
         "",
+        "## Signals for Human Review",
+        "",
+        _signal_section(results, qualef),
+        "",
         "## Passed Checks",
         "",
         _passed_list(results),
+        "",
+        "## No-Refactoring Checks (Manual)",
+        "",
+        _refactoring_guide_section(),
         "",
         "## Mart View Latency",
         "",

@@ -1,14 +1,14 @@
 """
-ID 26 — Poor ingestion design.
+ID 30 — Poor ingestion design.
 
 Checks what percentage of raw source records were ingested into the bronze layer.
 Uses the reference source-to-bronze mapping derived from the dbt project.
 
 Penalty bands:
-  > 10% not ingested  ->  -35  (max)
-   5-10% not ingested ->  -25  (serious)
-   1-5%  not ingested ->  -15  (moderate)
-  > 0%   not ingested ->   -5  (minor)
+  > 10% not ingested  ->  -15  (max)
+   5-10% not ingested ->  -10  (serious)
+   1-5%  not ingested ->   -5  (moderate)
+  > 0%   not ingested ->   -1  (minor)
   All ingested        ->    0  (pass)
 
 Key design notes:
@@ -66,13 +66,13 @@ class TableIngestionResult:
 
 def _score(not_ingested_pct: float) -> tuple[Severity, int]:
     if not_ingested_pct > 10.0:
-        return Severity.MAX, -35
+        return Severity.MAX, -15
     if not_ingested_pct > 5.0:
-        return Severity.SERIOUS, -25
+        return Severity.SERIOUS, -10
     if not_ingested_pct > 1.0:
-        return Severity.MODERATE, -15
+        return Severity.MODERATE, -5
     if not_ingested_pct > 0.0:
-        return Severity.MINOR, -5
+        return Severity.MINOR, -1
     return Severity.NONE, 0
 
 
@@ -105,7 +105,7 @@ def run(config: EvalConfig, conn) -> CheckResult:
     severity, penalty = _score(not_ingested_pct)
 
     return CheckResult(
-        failure_id=26,
+        failure_id=30,
         criterion="Poor ingestion design",
         penalty=penalty,
         severity=severity,

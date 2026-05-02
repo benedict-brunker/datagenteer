@@ -88,37 +88,46 @@ EVAL_DB_PASSWORD=...
 
 The full framework is in `evaluation/Qualitative_Evaluation_Framework_v1.xlsx`. A machine-readable copy is at `src/datagenteer/eval/qualef.json`.
 
-### Clusters and criteria
+### Scoring
+
+Participants start with **500 points**. Each criterion deducts a penalty. The total maximum non-fatal penalty is −480 (minimum score: 20). ID 32 (Fatal) deducts −500, giving a final score of 0.
+
+### Clusters and criteria (QualEF v1-2)
 
 | ID | Cluster | Description | Automatability | Max Penalty |
 |----|---------|-------------|----------------|-------------|
-| 1  | Factual Integrity | Fact grain incorrect | (P→H) | −50 |
-| 2  | Factual Integrity | Duplicate fact rows | P | −35 |
-| 3  | Factual Integrity | Fact PK issue | P | −35 |
-| 4  | Dimensional Integrity | Dimension grain incorrect | P | −50 |
-| 5  | Dimensional Integrity | Duplicate dimension rows | (P→H) | −35 |
-| 6  | Dimensional Integrity | Missing dimension PK | P | −35 |
-| 7  | Relational Integrity | Missing FK (blocking joins) | (P→H) | −35 |
-| 8  | Relational Integrity | Missing interdimensional FK | (P→H) | −30 |
-| 9  | Extensibility | Missing additional keys | P | −25 |
-| 10 | Analytical View (Q1) | Cannot answer question | H | −30 |
-| 11 | Analytical View (Q1) | Incorrect metrics | H | −25 |
-| 12 | Analytical View (Q2) | Cannot answer question | H | −30 |
-| 13 | Analytical View (Q2) | Incorrect metrics | H | −25 |
-| 14 | Analytical View (Q3) | Cannot answer question | H | −30 |
-| 15 | Analytical View (Q3) | Incorrect metrics | H | −25 |
-| 16 | Analytical View (Q4) | Cannot answer question | H | −30 |
-| 17 | Analytical View (Q4) | Incorrect metrics | H | −25 |
-| 18 | Analytical View (Q5) | Cannot answer question | H | −30 |
-| 19 | Analytical View (Q5) | Incorrect metrics | H | −25 |
-| 20 | Analytical Insight (Q5) | Irrelevant or missing analysis | H | −20 |
-| 21 | Analytical Insight (Q5) | Weak justification | H | −15 |
-| 22 | Analytical Insight (Q6) | No clarification of ambiguity | H | −15 |
-| 23 | Analytical Insight (Q6) | Weak reasoning | H | −15 |
-| 24 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | −15 |
-| 25 | Operational | Naming issues | H | −35 |
-| 26 | Operational | Poor ingestion design | P | −35 |
-| 27 | Operational | Poorly organised warehouse | (P→H) | −15 |
+| 1  | Factual Integrity | Fact grain incorrect | (P→H) | −25 |
+| 2  | Factual Integrity | Duplicate fact rows | P | −20 |
+| 3  | Factual Integrity | Fact PK issue | P | −20 |
+| 4  | Dimensional Integrity | Dimension grain incorrect | P | −25 |
+| 5  | Dimensional Integrity | Duplicate dimension rows | (P→H) | −20 |
+| 6  | Dimensional Integrity | Missing dimension PK | P | −20 |
+| 7  | Relational Integrity | Missing FK (blocking joins) | (P→H) | −20 |
+| 8  | Relational Integrity | Missing interdimensional FK | (P→H) | −15 |
+| 9  | Extensibility | Missing additional keys | P | −15 |
+| 10 | Analytical View (Q1) | Cannot answer question | H | −15 |
+| 11 | Analytical View (Q1) | Incorrect or missing metrics | H | −15 |
+| 12 | Analytical View (Q1) | No refactoring | (P→H) | −15 |
+| 13 | Analytical View (Q2) | Cannot answer question | H | −15 |
+| 14 | Analytical View (Q2) | Incorrect or missing metrics | H | −15 |
+| 15 | Analytical View (Q2) | No refactoring | (P→H) | −15 |
+| 16 | Analytical View (Q3) | Cannot answer question | H | −15 |
+| 17 | Analytical View (Q3) | Incorrect or missing metrics | H | −15 |
+| 18 | Analytical View (Q3) | No refactoring | (P→H) | −15 |
+| 19 | Analytical View (Q4) | Cannot answer question | H | −15 |
+| 20 | Analytical View (Q4) | Incorrect or missing metrics | H | −15 |
+| 21 | Analytical View (Q4) | No refactoring | (P→H) | −15 |
+| 22 | Analytical View (Q5) | Cannot answer question | H | −15 |
+| 23 | Analytical View (Q5) | Incorrect or missing metrics | H | −15 |
+| 24 | Analytical View (Q5) | No refactoring | (P→H) | −15 |
+| 25 | Analytical Insight (Q5) | Weak justification | H | −15 |
+| 26 | Analytical Insight (Q6) | No clarification of ambiguity | H | −15 |
+| 27 | Analytical Insight (Q6) | Weak reasoning | H | −15 |
+| 28 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | −15 |
+| 29 | Operational | Naming issues | H | 0 (serious: −10) |
+| 30 | Operational | Poor ingestion design | P | −15 |
+| 31 | Operational | Poorly organised warehouse | (P→H) | 0 (moderate: −5) |
+| 32 | Fatal | Model doesn't build | P | −500 |
 
 ### Automatability codes
 
@@ -134,8 +143,11 @@ The full framework is in `evaluation/Qualitative_Evaluation_Framework_v1.xlsx`. 
 
 The module currently implements the following checks. Running `run_checks.py` executes all of them in a single pass.
 
+Checks marked **Signal** return penalty 0 and appear in the "Signals for Human Review" section of `_summary.md`; the reviewer assigns the final score manually.
+
 | ID | Criterion | How it works |
 |----|-----------|--------------|
+| 1 | Fact grain incorrect | **Signal.** Resolves grain key (postgres PK → dbt `unique_key` → `_sk` heuristic), compares total vs distinct rows, detects SCD2 |
 | 2 | Duplicate fact rows | `COUNT(*) vs COUNT(DISTINCT *)` on the gold fact table |
 | 3 | Fact PK issue | Three-layer check: functional uniqueness → dbt `unique_key` config → postgres PRIMARY KEY constraint |
 | 4 | Dimension grain incorrect | `COUNT(*) = COUNT(DISTINCT sk_col)` per dim table; SCD2 tables detected and handled separately |
@@ -144,12 +156,15 @@ The module currently implements the following checks. Running `run_checks.py` ex
 | 7 | Missing FK (blocking joins) | Checks that every `_sk` FK column in the fact table has a matching dim table PK |
 | 8 | Missing interdimensional FK | Evaluates three known dim→dim join paths (stores→salespersons, campaigns→dates ×2); five signals per path |
 | 9 | Missing additional keys | Checks that `_id` natural key columns present in bronze source data also appear in gold star tables |
-| 26 | Poor ingestion design | Compares row counts between raw source schemas and the bronze layer |
-| 27 | Poorly organised warehouse | Checks that gold mart models are materialised as views, not persistent tables |
+| 29 | Naming issues | **Signal.** All gold relations with model filename, postgres name, classification (fact/dim/mart/unclassified), alias divergence, dim prefix consistency |
+| 30 | Poor ingestion design | Compares row counts between raw source schemas and the bronze layer |
+| 31 | Poorly organised warehouse | Checks that gold mart models are materialised as views, not persistent tables |
 
-### Checks not yet automated (H and pending P→H)
+### Checks not yet fully automated
 
-IDs 1, 5 (partial), 7 (partial), 8 (partial), 10–25, 27 (partial) require human or LLM judgment. The `_summary.md` output provides the programmatic signals to assist the evaluator where relevant.
+IDs 5 (partial), 7 (partial), 8 (partial), 10–28, 31 (partial), 32 require human or LLM judgment. IDs 1 and 29 now surface programmatic signals; the reviewer assigns the final score.
+
+For IDs 12 / 15 / 18 / 21 / 24 (No refactoring), the `_summary.md` includes a git diff guide — run `git diff main...HEAD -- models/gold/mart/` from the participant's checked-out branch.
 
 ---
 

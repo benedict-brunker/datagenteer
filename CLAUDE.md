@@ -55,37 +55,46 @@ The full framework is at `evaluation/Qualitative_Evaluation_Framework_v1.xlsx` (
 | `H` | Requires human or LLM judgment |
 | `(P->H)` | Programmatic check surfaces signal; human judge assigns final score |
 
-### All criteria (Framework sheet)
+### Scoring
+
+Participants start with **500 points**. Each criterion deducts a penalty up to its maximum. The total maximum non-fatal penalty is −480 (minimum score 20). A fatal failure (ID 32) deducts −500, giving a score of 0.
+
+### All criteria (Framework sheet — v1-2)
 
 | ID | Cluster | Description | Automatability | Max penalty |
 |---|---|---|---|---|
-| 1 | Factual Integrity | Fact grain incorrect | (P->H) | -50 |
-| 2 | Factual Integrity | Duplicate fact rows | P | -35 |
-| 3 | Factual Integrity | Fact PK issue | P | -35 |
-| 4 | Dimensional Integrity | Dimension grain incorrect | P | -50 |
-| 5 | Dimensional Integrity | Duplicate dimension rows | (P->H) | -35 |
-| 6 | Dimensional Integrity | Missing dimension PK | P | -35 |
-| 7 | Relational Integrity | Missing fct->dim FK (blocking joins) | (P->H) | -35 |
-| 8 | Relational Integrity | Missing interdimensional FK | (P->H) | -30 |
-| 9 | Extensibility | Missing additional keys | P | -25 |
-| 10 | Analytical View (Q1) | Cannot answer question | H | -30 |
-| 11 | Analytical View (Q1) | Incorrect metrics | H | -25 |
-| 12 | Analytical View (Q2) | Cannot answer question | H | -30 |
-| 13 | Analytical View (Q2) | Incorrect metrics | H | -25 |
-| 14 | Analytical View (Q3) | Cannot answer question | H | -30 |
-| 15 | Analytical View (Q3) | Incorrect metrics | H | -25 |
-| 16 | Analytical View (Q4) | Cannot answer question | H | -30 |
-| 17 | Analytical View (Q4) | Incorrect metrics | H | -25 |
-| 18 | Analytical View (Q5) | Cannot answer question | H | -30 |
-| 19 | Analytical View (Q5) | Incorrect metrics | H | -25 |
-| 20 | Analytical Insight (Q5) | Irrelevant or missing analysis | H | -20 |
-| 21 | Analytical Insight (Q5) | Weak justification | H | -15 |
-| 22 | Analytical Insight (Q6) | No clarification of ambiguity | H | -15 |
-| 23 | Analytical Insight (Q6) | Weak reasoning | H | -15 |
-| 24 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | -15 |
-| 25 | Operational | Naming issues | H | -35 |
-| 26 | Operational | Poor ingestion design | P | -35 |
-| 27 | Operational | Poorly organized warehouse | (P->H) | -15 |
+| 1 | Factual Integrity | Fact grain incorrect | (P->H) | -25 |
+| 2 | Factual Integrity | Duplicate fact rows | P | -20 |
+| 3 | Factual Integrity | Fact PK issue | P | -20 |
+| 4 | Dimensional Integrity | Dimension grain incorrect | P | -25 |
+| 5 | Dimensional Integrity | Duplicate dimension rows | (P->H) | -20 |
+| 6 | Dimensional Integrity | Missing dimension PK | P | -20 |
+| 7 | Relational Integrity | Missing fct->dim FK (blocking joins) | (P->H) | -20 |
+| 8 | Relational Integrity | Missing interdimensional FK | (P->H) | -15 |
+| 9 | Extensibility | Missing additional keys | P | -15 |
+| 10 | Analytical View (Q1) | Cannot answer question | H | -15 |
+| 11 | Analytical View (Q1) | Incorrect or missing metrics | H | -15 |
+| 12 | Analytical View (Q1) | No refactoring | (P->H) | -15 |
+| 13 | Analytical View (Q2) | Cannot answer question | H | -15 |
+| 14 | Analytical View (Q2) | Incorrect or missing metrics | H | -15 |
+| 15 | Analytical View (Q2) | No refactoring | (P->H) | -15 |
+| 16 | Analytical View (Q3) | Cannot answer question | H | -15 |
+| 17 | Analytical View (Q3) | Incorrect or missing metrics | H | -15 |
+| 18 | Analytical View (Q3) | No refactoring | (P->H) | -15 |
+| 19 | Analytical View (Q4) | Cannot answer question | H | -15 |
+| 20 | Analytical View (Q4) | Incorrect or missing metrics | H | -15 |
+| 21 | Analytical View (Q4) | No refactoring | (P->H) | -15 |
+| 22 | Analytical View (Q5) | Cannot answer question | H | -15 |
+| 23 | Analytical View (Q5) | Incorrect or missing metrics | H | -15 |
+| 24 | Analytical View (Q5) | No refactoring | (P->H) | -15 |
+| 25 | Analytical Insight (Q5) | Weak justification | H | -15 |
+| 26 | Analytical Insight (Q6) | No clarification of ambiguity | H | -15 |
+| 27 | Analytical Insight (Q6) | Weak reasoning | H | -15 |
+| 28 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | -15 |
+| 29 | Operational | Naming issues | H | 0 (serious: -10) |
+| 30 | Operational | Poor ingestion design | P | -15 |
+| 31 | Operational | Poorly organized warehouse | (P->H) | 0 (moderate: -5) |
+| 32 | Fatal | Model doesn't build | P | -500 |
 
 ## Evaluation module (`src/datagenteer/eval/`)
 
@@ -143,8 +152,11 @@ The schema prefix is **not** read from the env file — it must be supplied as `
 
 ### Implemented checks
 
+Checks marked **signal** return `penalty=0` and appear in a dedicated "Signals for Human Review" section of `_summary.md`; the reviewer assigns the final score manually.
+
 | File | QualEF ID | Automatability | Method |
 |---|---|---|---|
+| `checks/id01_fact_grain.py` | 1 | (P->H) | **Signal.** Fact table grain: resolves grain key (PK → dbt unique_key → _sk heuristic), surfaces total vs distinct key rows, SCD2 detection |
 | `checks/id02_duplicates.py` | 2 | P | `COUNT(*) - COUNT(DISTINCT *)` on gold fact table (auto-discovered); PK duplicate check informational (feeds ID 3) |
 | `checks/id03_fact_pk.py` | 3 | P | Three-layer check: functional PK uniqueness → dbt `unique_key` config → postgres constraint |
 | `checks/id04_dim_grain.py` | 4 | P | `COUNT(*) = COUNT(DISTINCT sk_col)` per dim table; SCD2 detected and handled separately |
@@ -153,8 +165,11 @@ The schema prefix is **not** read from the env file — it must be supplied as `
 | `checks/id07_missing_fk.py` | 7 | (P->H) | fact→dim join graph completeness; inter-dim paths surfaced informational-only (scored by ID 8) |
 | `checks/id08_interdim_fk.py` | 8 | (P->H) | three interdim join paths; five signals per path (FK presence, key type, target uniqueness, RI%, row delta); verdicts: ok_sk / ok_id / ok_date / brittle / blocked |
 | `checks/id09_additional_keys.py` | 9 | P | `_id` column presence in bronze dev schemas (data loss) and gold star tables |
-| `checks/id26_ingestion.py` | 26 | P | Row counts: source schemas vs bronze layer tables |
-| `checks/id27_warehouse_org.py` | 27 | (P->H) | Moderate band only: mart models (`gold/mart/` sublayer) checked for `BASE TABLE` vs view materialization via `information_schema.tables` |
+| `checks/id29_naming.py` | 29 | H | **Signal.** All gold relations with model filename, postgres name, classification (fact/dim/mart/unclassified), alias divergence, dim prefix consistency |
+| `checks/id30_ingestion.py` | 30 | P | Row counts: source schemas vs bronze layer tables |
+| `checks/id31_warehouse_org.py` | 31 | (P->H) | Moderate band only: mart models (`gold/mart/` sublayer) checked for `BASE TABLE` vs view materialization via `information_schema.tables` |
+
+**No-Refactoring guidance (IDs 12/15/18/21/24):** The `_summary.md` includes a static section with `git diff main...HEAD -- models/gold/mart/` commands for reviewers to check mart view refactoring manually.
 
 **Shared infrastructure:**
 - `results.py` — `CheckResult` dataclass and `Severity` enum used by every check
@@ -165,14 +180,14 @@ The schema prefix is **not** read from the env file — it must be supplied as `
 
 ### Key design notes
 
-- **ID 26 counts `raw_sales` twice** — once for each pipeline (source: `bronze_denormalized.raw_sales` and `bronze_normalized.raw_sales`). These are separate ingestion paths; the aggregate source count is not the number of unique raw records.
+- **ID 30 counts `raw_sales` twice** — once for each pipeline (source: `bronze_denormalized.raw_sales` and `bronze_normalized.raw_sales`). These are separate ingestion paths; the aggregate source count is not the number of unique raw records.
 - **ID 2 scores worst-case** — if multiple fact table candidates are found (tie in _sk count), all are checked and the worst is used. A tie is flagged in `detail` as `candidate_tie: true`.
 - **Empty-schema pre-flight** — before running IDs 2–9, `run_checks.py` checks whether the target gold schema(s) have any tables. If all target gold schemas are empty, max-penalty `CheckResult` objects are substituted for every gold check without querying. This prevents vacuous PASSes when a participant's schemas haven't been materialized yet.
 - **ID 7 fact own-PK resolution** — to exclude the fact table's own surrogate key from the FK join check, the resolution order is: (1) postgres PRIMARY KEY constraint, (2) dbt `unique_key` (single-column only), (3) name-matching inference (strips `fact_`/`fct_`/`f_` prefix, appends `_sk`). When falling back to name-matching, an ASSUMPTION line is printed to terminal for the evaluator to verify.
-- **View materialization scores as SERIOUS on ID 3** — if the gold fact table is a view, it has no postgres PK constraint and dbt `unique_key` is not applicable. This is intentional: view materialization reflects a structural enforcement gap. It is not a false positive. ID 27 covers the broader organizational failure, but double-penalization was deliberately avoided: ID 27 max/serious bands are null; only moderate/minor remain.
+- **View materialization scores as SERIOUS on ID 3** — if the gold fact table is a view, it has no postgres PK constraint and dbt `unique_key` is not applicable. This is intentional: view materialization reflects a structural enforcement gap. It is not a false positive. ID 31 covers the broader organizational failure, but double-penalization was deliberately avoided: ID 31 max/serious bands are null; only moderate/minor remain.
 - **ID 8 join path discovery** — uses shared column names between source and target dims to find alternative joins when the intended `_sk` FK is absent. Types are classified `sk > id > date > attribute`; a `date`-type column is treated as a good natural key (inherently atomic/unique per the QualEF notes). A non-unique `_id` column in the target downgrades to `brittle`. Join paths are configured in `DEFAULT_INTERDIM_PATHS`; pass custom paths via the `interdim_paths` argument for future experiments.
-- **ID 27 is not in `_GOLD_CHECK_IDS`** — its max penalty in the JSON is 0 (max/serious bands are null), so pre-flight substitution would produce a no-op. The check runs normally and passes gracefully when mart models are absent from postgres.
-- **ID 27 mart model discovery** — uses the parsed dbt project (`models` dict) to identify which postgres relations have `sublayer == 'mart'`. Both star and mart models land in the same gold schema (`d_gold`/`n_gold`), so the dbt project is the only reliable way to distinguish them. Mart and star models live under `gold/mart/` and `gold/star/` in the dbt model directory tree respectively.
+- **ID 31 is not in `_GOLD_CHECK_IDS`** — its max penalty in the JSON is 0 (max/serious bands are null), so pre-flight substitution would produce a no-op. The check runs normally and passes gracefully when mart models are absent from postgres.
+- **ID 31 mart model discovery** — uses the parsed dbt project (`models` dict) to identify which postgres relations have `sublayer == 'mart'`. Both star and mart models land in the same gold schema (`d_gold`/`n_gold`), so the dbt project is the only reliable way to distinguish them. Mart and star models live under `gold/mart/` and `gold/star/` in the dbt model directory tree respectively.
 - **`DISTINCT *` works on views** — no special handling needed for fact tables materialised as views.
 - **Latency uses EXPLAIN ANALYZE, not wall-clock timing** — mart views are SELECT-only so EXPLAIN ANALYZE is safe; it acquires no locks that would affect other queries. If a view errors during execution (e.g. broken JOIN from a missing underlying table), the connection is rolled back and the error is recorded as `null` timing with an error message.
 - **`psycopg2` and `python-dotenv`** are transitive dependencies of the root environment — do not `poetry add` them again.

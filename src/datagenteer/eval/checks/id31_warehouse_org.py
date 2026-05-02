@@ -1,5 +1,5 @@
 """
-ID 27 — Poorly organized warehouse.
+ID 31 — Poorly organized warehouse.
 
 Checks that gold-layer mart models are materialized as views, not persistent
 tables.  Star schema models (gold/star/) should be persistent tables; mart
@@ -7,7 +7,7 @@ models (gold/mart/) should be views because they represent analytical queries
 that change frequently.
 
 Scoring:
-  Moderate (-15): Any mart relation is a persistent BASE TABLE.
+  Moderate (-5): Any mart relation is a persistent BASE TABLE.
   Pass       (0): All mart relations are views (or no mart models exist).
 
 Note: max and serious bands are deliberately null for this criterion — the
@@ -44,7 +44,7 @@ def run(
 ) -> CheckResult:
     if models is None:
         return CheckResult(
-            failure_id=27,
+            failure_id=31,
             criterion="Poorly organized warehouse",
             penalty=0,
             severity=Severity.NONE,
@@ -104,12 +104,12 @@ def run(
     persistent = [r for r in all_results if r.table_type == "BASE TABLE"]
 
     if persistent:
-        severity, penalty = Severity.MODERATE, -15
+        severity, penalty = Severity.MODERATE, -5
     else:
         severity, penalty = Severity.NONE, 0
 
     return CheckResult(
-        failure_id=27,
+        failure_id=31,
         criterion="Poorly organized warehouse",
         penalty=penalty,
         severity=severity,

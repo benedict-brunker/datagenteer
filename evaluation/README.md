@@ -1,8 +1,105 @@
-# Evaluation Module — `datagenteer.eval`
+# Qualitative Evaluation 
 
-This module scores participant outputs from the iLab experiment against the **Qualitative Evaluation Framework (QualEF)**. It connects to the participant's PostgreSQL schemas, inspects the structure and quality of their dbt-built star schema, and produces a penalty score with supporting evidence.
+This document guides the user in conducting the Qualitative Evaluation (QualEval) process. 
 
----
+--- 
+
+## Workflow 
+
+1. Navigate to `retail_dbt_robotic` to evaluate human control experiment or `retail_dbt_agentic` to evaluate agentic experiment. 
+
+2. Checkout to the branch of the experimental run you're evaluating with: 
+
+```bash 
+git checkout <branch> 
+``` 
+
+For example, if the branch is called `workflow-A`, you would run: 
+
+```bash 
+git checkout workflow-A 
+``` 
+
+3. In a separate terminal session, navigate to `iLab_Project6`. If the evaluation module hasn't yet been merged with main, check out to `claude-eval-experimentation`. Run these commands: 
+
+```shell 
+poetry lock 
+poetry install
+``` 
+
+4. Navigate to the sharepoint: `Documents/secrets/eval.env`. Copy this file to the root of this repository. Keep the name `eval.env` to distinguish from other `.env` files in the project. 
+
+5. Run the following command: 
+
+```bash 
+poetry run python -m datagenteer.eval.run_checks \ 
+  --experiment <experiment_n> \ 
+  --schema-prefix <dbt_dev_schema_prefix> \ 
+  --dbt-project-path </path/to/dbt_project_repo> \ 
+  --env <path/to/eval.env> 
+```  
+
+The variables are as follows: 
+
+- `experiment_n` : the name of the experiment, e.g. `experiment_0` 
+
+- `dbt_dev_schema_prefix` : the prefix of the dbt dev schema that you're evaluating. E.g. if you're evaluating schemas like `dbt_bb**`, you'll pass: 
+
+    ```shell 
+      --schema-prefix dbt_bb 
+    ``` 
+
+- `dbt-project-path` : the local or absolute path to the dbt project you're evaluating (human or agentic). E.g. in my case if I'm evaluating an agent I'd pass this: 
+
+    ```shell 
+    --dbt-project-path ../retail_dbt_agentic
+    ```
+
+*IMPORTANT: YOU MUST HAVE ALREADY CHECKED OUT TO THE CORRECT EXPERIMENTAL BRANCH OF THIS REPO BEFORE PASSING THIS ARGUMENT* 
+
+- `env` : local path to the `eval.env` file that supplies connection details to the GCP instance. Keep this file at project root and keep the name `eval.env` 
+
+6. On the Sharepoint, navigate to `Documents > Experiments > Experiment_<n>` (e.g. the `Experiment_0` folder). Open the Excel Workbook `Exp<n>_QualEval.xlsx`, e.g. `Exp0_QualEval.xlsx`. 
+
+7. Right-click on the `Scoring Template` sheet, and click `Duplicate`. Drag this sheet to the end of the Workbook. Right-click again and select `Rename`. Use the following naming convention: 
+
+  `exp<n>_<workflow_type>` 
+
+E.g. If you're evaluating the `multiagent` workflow for Experiment 0, you'd name the sheet 
+
+  `exp0_multiagent` 
+
+8. Go back to the terminal pointed at `iLab_Project6`. Open up the project with your preferred IDE. (e.g. I would run ```shell code . ``` to launch VS Code). 
+
+9. If the program has executed properly, you'll see that the following file structure has been created: 
+
+```shell 
+.
+└── experiment_<n>
+    ├── <schema1\>
+    │   ├── <schema1\>.csv
+    │   ├── <schema1\>_detail.json
+    │   ├── <schema1\>_latency.json    
+    │   └── <schema1\>_summary.md
+    └── <schema2\>
+        ├── <schema2\>.csv
+        ├── <schema2\>_detail.json
+        ├── <schema2\>_latency.csv
+        └── <schema2\>_summary.md
+    ... 
+``` 
+
+The CSV file contains the penalties that can be scored purely programatically - no human judgment is required here. 
+
+The `detail.json` file contains the full evaluation log. 
+
+The `latency.json` file contains quantitative measures of View latency (how long datamart views take to materialize). 
+
+The `summary.md` file contains a more human-readable summary of the evaluation. 
+
+The first three files are primarily for machine-readablility -- The `summary.md` will be most helpful to you. Open this file in Preview Mode to read it. 
+
+10. 
 
 ## Prerequisites
 

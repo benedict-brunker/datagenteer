@@ -4,45 +4,22 @@
 
 ## High Priority 
 
-### ID8: Missing Interdimensional FK 
+### New @evaluation/results/experiment_n subfolders 
 
-This can be automated to some extent. For each experiment, the experimental designer should know the potential interdimensional joins available. For Experiment 0, the joins are: 
+I have already manually organized the experimental outputs into subfolders named by schema prefixes. Implement code that will create these automatically, and update any dependent code. 
 
-`stores`-store_manager->`salespersons`
-
-`campaigns`-start_date->`dates` 
-
-`campaigns`-end_date->`dates` 
-
-A join is blocked if a refactoring leads to information loss. Merged tables that should have been possible is either now: 
-
- 1. impossible 
-
-        OR 
-
- 2. rows get lost because a bad join attribute is chosen. 
-
-For case 2 above, an example might be substituting the store manager's name for their `salesperson_sk`. If there are two store managers with the same name e.g., a join would lose information relative to using a key. 
-
-Think about ways to (semi-)automate this; how do we highlight signals for evaluators? 
-
-
-### Further Automation Possibilities 
-
-Low-hanging fruit has been automated. Are there other possibilities for automation? Explore and plan. 
-
-### (P->H) Semi-Automatable Checks 
-
-We have now implemented v0 of the programmatically automatable evaluation checks. We will be moving on now to the semi-automatable P->H checks. These are checks for which a program can highlight strong signals, while leaving 
-
-###  Terminal Output 
-
-When `run_checks.py` is run, the results of each check are printed, but I need more context to understand how each determination is made. Enrich the terminal output with print statements that explain how these determinations are made. Focus on high-signal and avoid overwhelming terminal with noise. Print incrementally rather than dumping at program end. 
+### `summary.md` - Confusing [ID]
 
 
 ## Medium Priority 
 
+### Merging with Main 
+
 At some point, we will need to merge this branch with main. Consider what we can pull and merge from main without destabilizing our current structure too much. We need to catch up with main before we can commit over it. 
+
+###  Terminal Output 
+
+If possible, alter the order of the print statements from `run_checks.py` to output sequentially from 1-32. Only do this if it doesn't require overhauling the control flow of the program. 
 
 ## Low Priority  
 

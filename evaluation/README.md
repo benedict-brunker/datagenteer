@@ -16,16 +16,16 @@ git checkout <branch>
 
 For example, if the branch is called `workflow-A`, you would run: 
 
-```bash 
-git checkout workflow-A 
-``` 
+  ```bash 
+  git checkout workflow-A 
+  ``` 
 
 3. In a separate terminal session, navigate to `iLab_Project6`. If the evaluation module hasn't yet been merged with main, check out to `claude-eval-experimentation`. Run these commands: 
 
-```shell 
-poetry lock 
-poetry install
-``` 
+  ```shell 
+  poetry lock 
+  poetry install
+  ``` 
 
 4. Navigate to the sharepoint: `Documents/secrets/eval.env`. Copy this file to the root of this repository. Keep the name `eval.env` to distinguish from other `.env` files in the project. 
 
@@ -57,19 +57,19 @@ The variables are as follows:
 
 *IMPORTANT: YOU MUST HAVE ALREADY CHECKED OUT TO THE CORRECT EXPERIMENTAL BRANCH OF THIS REPO BEFORE PASSING THIS ARGUMENT* 
 
-- `env` : local path to the `eval.env` file that supplies connection details to the GCP instance. Keep this file at project root and keep the name `eval.env` 
+- `env`   :  local path to the `eval.env` file that supplies connection details to the GCP instance. Keep this file at project root and keep the name `eval.env` 
 
 6. On the Sharepoint, navigate to `Documents > Experiments > Experiment_<n>` (e.g. the `Experiment_0` folder). Open the Excel Workbook `Exp<n>_QualEval.xlsx`, e.g. `Exp0_QualEval.xlsx`. 
 
 7. Right-click on the `Scoring Template` sheet, and click `Duplicate`. Drag this sheet to the end of the Workbook. Right-click again and select `Rename`. Use the following naming convention: 
 
-  `exp<n>_<workflow_type>` 
+        exp<n>_<workflow_type>
 
 E.g. If you're evaluating the `multiagent` workflow for Experiment 0, you'd name the sheet 
 
   `exp0_multiagent` 
 
-8. Go back to the terminal pointed at `iLab_Project6`. Open up the project with your preferred IDE. (e.g. I would run ```shell code . ``` to launch VS Code). 
+8. Go back to the terminal pointed at `iLab_Project6`. Open up the project with your preferred IDE. (e.g. I would run ``` code . ``` to launch VS Code). 
 
 9. If the program has executed properly, you'll see that the following file structure has been created: 
 
@@ -99,7 +99,19 @@ The `summary.md` file contains a more human-readable summary of the evaluation.
 
 The first three files are primarily for machine-readablility -- The `summary.md` will be most helpful to you. Open this file in Preview Mode to read it. 
 
-10. 
+
+10. Now go back to the Excel worksheet where you'll be scoring the experiment workflow. You'll see a column called **Failure Severity**. This is the column you'll be using to score the run.  
+
+11. In the **Automatability** column, click on the filter dropdown to the right of the column header, and select `P`. This filters the criteria to those that can be automated, which is the easiest place to start. 
+
+12. Use either the terminal output or the `summary.md` to score the automatable criteria. To score a criterion, just select the appropriate "Failure Severity" rank from the dropdown. A penalty is automatically assigned to the **Penalty Applied** column. If the workflow passed, select 'Pass'. This has no effect on the score, but makes it easier to track progress. You can use the **Comments** column to make any additional notes. 
+
+13. With the easier criteria done, click again on the "Automatability" filter. De-select 'P' and select '(P->H)'. This abbreviation means that the program can assist you with making a decision, but the final judgment is yours. 
+
+14. At this point, you'll need to refer to the overall `Framework` sheet to understand the scoring criteria. I recommend selecting the `View` tab and clicking on *New Window* to open up two windows side-by-side. Keep the `Framework` sheet open in one of these and your scoring sheet open in the other. 
+
+15. 
+
 
 ## Prerequisites
 

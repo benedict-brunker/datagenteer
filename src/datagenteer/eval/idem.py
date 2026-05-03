@@ -1,6 +1,6 @@
 # idem.py 
 
-# Evaluation modules to test idempotency (aka reproducibility) between data warehouse builsd. 
+# Evaluation modules to test idempotency (aka reproducibility) between data warehouse build. 
 
 
 # -- Dependencies -- # 

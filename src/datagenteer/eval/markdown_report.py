@@ -33,6 +33,44 @@ def _band_description(qualef: dict, failure_id: int, severity: Severity) -> str:
 # ---------------------------------------------------------------------------
 # Check-specific detail formatters
 # ---------------------------------------------------------------------------
+def _fmt_id1(detail: dict) -> str:
+    parts = []
+    for s in detail.get("schemas", []):
+        if s.get("fact_table") is None:
+            parts.append(f"**{s['schema']}** — no fact table found")
+            continue
+        disc = "*(auto-discovered)*" if s.get("auto_discovered") else "*(override)*"
+        section = [f"**{s['schema']}** — `{s['fact_table']}` {disc}"]
+        for w in s.get("warnings", []):
+            section.append(f"> ⚠ {w}")
+        section.append("")
+        gk       = s.get("grain_key") or "—"
+        gk_src   = s.get("grain_key_source", "none")
+        total    = s.get("total_rows")
+        distinct = s.get("distinct_key_rows")
+        unique   = s.get("grain_appears_unique")
+        sk_n     = s.get("sk_column_count", 0)
+        scd2     = s.get("scd2_detected", False)
+        note     = s.get("note", "")
+        rows = [
+            "| Attribute | Value |",
+            "|-----------|-------|",
+            f"| Grain key | `{gk}` |",
+            f"| Key source | {gk_src} |",
+            f"| Total rows | {total:,} |" if total is not None else "| Total rows | — |",
+        ]
+        if distinct is not None:
+            rows.append(f"| Distinct key rows | {distinct:,} |")
+        if unique is not None:
+            rows.append(f"| Grain appears unique | {_yn(unique)} |")
+        rows.append(f"| _sk FK column count | {sk_n} |")
+        rows.append(f"| SCD2 detected | {_yn(scd2)} |")
+        if note:
+            rows.append(f"| Note | {note} |")
+        section.extend(rows)
+        parts.append("\n".join(section))
+    return "\n\n".join(parts)
+
 
 def _fmt_id2(detail: dict) -> str:
     rows = ["| Schema | Table | Total Rows | Dup Rows | Dup % |",
@@ -231,45 +269,6 @@ def _fmt_id9(detail: dict) -> str:
     return "\n\n".join(parts) if parts else "_No additional key checks performed._"
 
 
-def _fmt_id1(detail: dict) -> str:
-    parts = []
-    for s in detail.get("schemas", []):
-        if s.get("fact_table") is None:
-            parts.append(f"**{s['schema']}** — no fact table found")
-            continue
-        disc = "*(auto-discovered)*" if s.get("auto_discovered") else "*(override)*"
-        section = [f"**{s['schema']}** — `{s['fact_table']}` {disc}"]
-        for w in s.get("warnings", []):
-            section.append(f"> ⚠ {w}")
-        section.append("")
-        gk       = s.get("grain_key") or "—"
-        gk_src   = s.get("grain_key_source", "none")
-        total    = s.get("total_rows")
-        distinct = s.get("distinct_key_rows")
-        unique   = s.get("grain_appears_unique")
-        sk_n     = s.get("sk_column_count", 0)
-        scd2     = s.get("scd2_detected", False)
-        note     = s.get("note", "")
-        rows = [
-            "| Attribute | Value |",
-            "|-----------|-------|",
-            f"| Grain key | `{gk}` |",
-            f"| Key source | {gk_src} |",
-            f"| Total rows | {total:,} |" if total is not None else "| Total rows | — |",
-        ]
-        if distinct is not None:
-            rows.append(f"| Distinct key rows | {distinct:,} |")
-        if unique is not None:
-            rows.append(f"| Grain appears unique | {_yn(unique)} |")
-        rows.append(f"| _sk FK column count | {sk_n} |")
-        rows.append(f"| SCD2 detected | {_yn(scd2)} |")
-        if note:
-            rows.append(f"| Note | {note} |")
-        section.extend(rows)
-        parts.append("\n".join(section))
-    return "\n\n".join(parts)
-
-
 def _fmt_id30(detail: dict) -> str:
     parts = []
     for s in detail.get("schemas", []):
@@ -295,7 +294,7 @@ def _fmt_id30(detail: dict) -> str:
         parts.append("\n".join(section))
     return "\n\n".join(parts)
 
-
+# Ingestion 
 def _fmt_id31(detail: dict) -> str:
     rows = ["| Source | Target | Source Rows | Ingested Rows | Not Ingested % |",
             "|--------|--------|------------|--------------|---------------|"]
@@ -308,7 +307,7 @@ def _fmt_id31(detail: dict) -> str:
     return "\n".join(rows)
 
 
-def _fmt_id31(detail: dict) -> str:
+def _fmt_id32(detail: dict) -> str:
     parts = []
     for s in detail.get("schemas", []):
         relations = s.get("relations", [])
@@ -342,9 +341,9 @@ _FORMATTERS = {
     7:  _fmt_id7,
     8:  _fmt_id8,
     9:  _fmt_id9,
-    29: _fmt_id29,
     30: _fmt_id30,
     31: _fmt_id31,
+    32: _fmt_id32
 }
 
 

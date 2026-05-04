@@ -1,6 +1,6 @@
 # Harmonization Notes — experiment_0
 
-Generated: 2026-05-04T11:52:31Z
+Generated: 2026-05-04T13:10:33Z
 
 ---
 
@@ -22,11 +22,17 @@ human interventions, and repair cycles. A latency CSV (`quant/agt_ws_latency.csv
 also provided.
 
 ### agt_bro
-The `quant/` folder contains `agent_metrics.jsonl` — two records from an analytics query
-agent answering a test question post-task (~8 seconds each). This does not capture the
-coding/refactoring session. No other quant file was provided. Duration was recovered from
-the CLI conversation log (`qual/cli_session_*.json`) using start/end timestamps.
-Token, cost, and tool-call metrics could not be recovered.
+No dedicated quant file was produced for the coding/refactoring session. Metrics are
+recovered from the CLI conversation log (`qual/conversation/cli_session_*.json`).
+The guardrails system embedded a `5. Metrics` JSON block in every agent turn, so
+session duration and tool-call counts are exact (summed across 9 turns).
+Token counts were only logged for turns that hit the `dbt_file_content_generate` code
+path (1 of 9 turns: 4360 prompt / 802 completion); the remaining 8 turns have zeroed
+token fields due to a logging gap in the dbt model-change path.  For those turns,
+prompt_tokens are estimated from user message character count and completion_tokens from
+agent response character count (÷4 chars/token).  Cost is estimated at gpt-4o-mini rates.
+The `quant/agent_metrics.jsonl` contains two pre-task analytics test queries (April 19,
+four days before the main session) and is excluded from session metrics.
 
 ### dbt_max
 Human control group. No LLM session metrics exist by design. A latency CSV
@@ -58,7 +64,11 @@ agt_abg's `total_dbt_latency_s` includes both compile and build time
 (agt_ws only tracks build); this difference is documented in `quant_notes`.
 
 ### agt_bro recovery
-Only `total_duration_s` (311.5 s) was recoverable. All other quant fields are null.
+Metrics extracted from per-turn embedded JSON blocks in the CLI conversation log.
+`total_duration_s` (311.5 s) from session start/end timestamps.
+`agent_duration_s` (227.3 s) and `total_tool_calls` (55) summed from embedded metrics.
+Token counts: 1 turn with real API values (4360/802); 8 turns estimated from content
+length at 4 chars/token.  `estimated_cost_usd` at gpt-4o-mini rates.
 `quant_completeness = partial`.
 
 ### dbt_max
@@ -74,10 +84,12 @@ IDs absent from a participant's CSV default to 0 (no penalty recorded).
 
 ## 3. Data gaps and caveats
 
-- **agt_bro task metrics missing**: the collaborator logged an analytics query agent
-  rather than the coding session. Token/cost/tool-call data cannot be recovered.
-  Duration (5.2 min) should be treated as a lower bound — agent startup overhead
-  may not be captured.
+- **agt_bro token estimates imprecise**: 8 of 9 turns have zero logged token counts
+  (logging gap in dbt model-change code path).  Estimates use user/agent content
+  character counts ÷4, which undercounts prompt_tokens (misses system prompt and
+  conversation history injected into the LLM context) and may miscount completion_tokens
+  (agent content includes tool output and formatting beyond raw LLM output).
+  All token/cost figures should be treated as approximations.
 - **dbt_max no session metrics**: expected; human control group.
 - **agt_abg dbt_build_latency_s includes compile time**: agt_ws tracks build only.
   Direct comparison of this field between the two is not reliable.
@@ -120,9 +132,9 @@ Each row is one participant. Columns:
 
 | Participant | Group | Quant completeness | Qual score | Total duration (s) | Est. cost (USD) |
 |---|---|---|---|---|---|
-| `agt_abg` | agent | absent | 329 | — | — |
-| `agt_bro` | agent | absent | 318 | — | — |
-| `agt_ws` | agent | absent | 319 | — | — |
+| `agt_abg` | agent | full | 329 | 12131 | $1.92 |
+| `agt_bro` | agent | partial | 318 | 312 | $0.01 |
+| `agt_ws` | agent | full | 319 | 1444 | $8.68 |
 | `dbt_max` | control | n/a | 175 | — | — |
 
 Latency rows consolidated: 20

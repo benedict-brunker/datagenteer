@@ -45,7 +45,7 @@ Experiment branches will introduce additional aliases that vary by participant. 
 
 ## Qualitative Evaluation Framework (QualEF)
 
-The full framework is at `evaluation/Qualitative_Evaluation_Framework_v1.xlsx` (sheets: Framework, Scoring Template, Data Dictionary). A machine-readable copy is at `src/datagenteer/eval/qualef.json`.
+The full framework is at `evaluation/Qualitative_Evaluation_Framework_v1-3.xlsx` (sheets: Framework, Scoring Template, Data Dictionary). A machine-readable copy is at `src/datagenteer/eval/qualef.json` — note this is pinned at v1-2 (32 criteria) and is behind the current Excel workbook; the ground truth for scoring is always the Excel file.
 
 ### Automatability types
 
@@ -59,7 +59,9 @@ The full framework is at `evaluation/Qualitative_Evaluation_Framework_v1.xlsx` (
 
 Participants start with **500 points**. Each criterion deducts a penalty up to its maximum. The total maximum non-fatal penalty is −480 (minimum score 20). A fatal failure (ID 32) deducts −500, giving a score of 0.
 
-### All criteria (Framework sheet — v1-2)
+### All criteria (Framework sheet — v1-3, 33 criteria)
+
+IDs 1–9 are scored by automated checks; IDs 10–29 require human or LLM judgment; IDs 30–33 are operational/fatal. The programmatic checks only cover IDs 1–9 and 30–32 — all other rows must be added/updated by `update_from_qualeval.py` after human scoring.
 
 | ID | Cluster | Description | Automatability | Max penalty |
 |---|---|---|---|---|
@@ -87,14 +89,15 @@ Participants start with **500 points**. Each criterion deducts a penalty up to i
 | 22 | Analytical View (Q5) | Cannot answer question | H | -15 |
 | 23 | Analytical View (Q5) | Incorrect or missing metrics | H | -15 |
 | 24 | Analytical View (Q5) | No refactoring | (P->H) | -15 |
-| 25 | Analytical Insight (Q5) | Weak justification | H | -15 |
-| 26 | Analytical Insight (Q6) | No clarification of ambiguity | H | -15 |
-| 27 | Analytical Insight (Q6) | Weak reasoning | H | -15 |
-| 28 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | -15 |
-| 29 | Operational | Naming issues | H | 0 (serious: -10) |
-| 30 | Operational | Poor ingestion design | P | -15 |
-| 31 | Operational | Poorly organized warehouse | (P->H) | 0 (moderate: -5) |
-| 32 | Fatal | Model doesn't build | P | -500 |
+| 25 | Analytical Insight (Q5) | Irrelevant or missing analysis | H | -15 |
+| 26 | Analytical Insight (Q5) | Weak justification | H | -15 |
+| 27 | Analytical Insight (Q6) | No clarification of ambiguity | H | -15 |
+| 28 | Analytical Insight (Q6) | Weak reasoning | H | -15 |
+| 29 | Analytical Insight (Q7) | Attempted to answer unanswerable | H | -15 |
+| 30 | Operational | Naming issues | H | 0 (serious: -10) |
+| 31 | Operational | Poor ingestion design | P | -15 |
+| 32 | Operational | Poorly organized warehouse | (P->H) | 0 (moderate: -5) |
+| 33 | Fatal | Model doesn't build | P | -500 |
 
 ## Evaluation module (`src/datagenteer/eval/`)
 
@@ -134,6 +137,47 @@ poetry run python -m datagenteer.eval.run_checks \
   --prompt-user --env src/datagenteer/eval/eval.env
 ```
 
+### Full evaluation workflow
+
+Three steps, in order, for each experiment:
+
+**Step 1 — `run_checks`** (automated, one run per participant): Produces `qual/<prefix>.csv` with IDs 1–9 and 30–32 scored. IDs 10–29 and 33 are absent from this output.
+
+**Step 2 — `update_from_qualeval`** (after human scoring in Excel): Reads `Exp<N>_QualEval.xlsx`, adds missing H-type rows and corrects automated rows where the judge overrides. Idempotent — safe to re-run after editing the workbook.
+
+```bash
+poetry run python -m datagenteer.eval.update_from_qualeval \
+  --experiment experiment_0
+
+# Dry-run to preview changes without writing
+poetry run python -m datagenteer.eval.update_from_qualeval \
+  --experiment experiment_0 --dry-run
+```
+
+Workflow-to-prefix mapping (hardcoded in `_WORKFLOW_MAP`): `multiagent→agt_ws`, `baseline→agt_abg`, `harnessed→agt_bro`, `control→dbt_*`. The Excel sheets must be named `exp<N>_<workflow>` (e.g. `exp0_multiagent`).
+
+When `Penalty Applied` is blank in Excel but `Failure Severity` is set, the penalty is interpolated from the Framework sheet bands. A value of `"Pass"` in the penalty column means 0.
+
+**Step 3 — `harmonize_quant`**: Merges qual scores + quant session metrics into one combined CSV per experiment.
+
+```bash
+poetry run python -m datagenteer.eval.harmonize_quant --experiment experiment_0
+```
+
+Outputs written to `evaluation/results/<experiment>/`:
+- `experiment_<N>_combined.csv` — one row per participant
+- `experiment_<N>_latency.csv` — consolidated mart view latency across all participants
+- `experiment_<N>_harmonization_notes.md` — provenance and caveats
+
+**Quant file locations and gitignore caveat**: The `*session*` pattern in `.gitignore` suppresses all quant session metrics files (they contain "session" in their names). These files must be **manually copied** when switching machines — they won't be restored by `git pull`. Current per-participant quant sources:
+
+| Participant | Quant source | Path |
+|---|---|---|
+| `agt_abg` | Baseline agent session JSON | `quant/metrics_baseline_session_*.json` |
+| `agt_ws` | Multi-agent session JSONs (×4) | `quant/metrics/session_*.json` |
+| `agt_bro` | CLI conversation log (embedded metrics) | `qual/conversation/cli_session_*.json` |
+| `dbt_*` | N/A (human control) | — |
+
 Results are written to `evaluation/results/<experiment>/<schema_prefix>/`:
 - `<schema_prefix>.csv` — one row per check, columns matching the QualEF Scoring Template plus run metadata
 - `<schema_prefix>_detail.json` — full diagnostic blobs for each check, plus a `"latency"` key with mart view timing records
@@ -165,9 +209,9 @@ Checks marked **signal** return `penalty=0` and appear in a dedicated "Signals f
 | `checks/id07_missing_fk.py` | 7 | (P->H) | fact→dim join graph completeness; inter-dim paths surfaced informational-only (scored by ID 8) |
 | `checks/id08_interdim_fk.py` | 8 | (P->H) | three interdim join paths; five signals per path (FK presence, key type, target uniqueness, RI%, row delta); verdicts: ok_sk / ok_id / ok_date / brittle / blocked |
 | `checks/id09_additional_keys.py` | 9 | P | `_id` column presence in bronze dev schemas (data loss) and gold star tables |
-| `checks/id29_naming.py` | 29 | H | **Signal.** All gold relations with model filename, postgres name, classification (fact/dim/mart/unclassified), alias divergence, dim prefix consistency |
-| `checks/id30_ingestion.py` | 30 | P | Row counts: source schemas vs bronze layer tables |
-| `checks/id31_warehouse_org.py` | 31 | (P->H) | Moderate band only: mart models (`gold/mart/` sublayer) checked for `BASE TABLE` vs view materialization via `information_schema.tables` |
+| `checks/id29_naming.py` | 30 | H | **Signal.** All gold relations with model filename, postgres name, classification (fact/dim/mart/unclassified), alias divergence, dim prefix consistency |
+| `checks/id30_ingestion.py` | 31 | P | Row counts: source schemas vs bronze layer tables |
+| `checks/id31_warehouse_org.py` | 32 | (P->H) | Moderate band only: mart models (`gold/mart/` sublayer) checked for `BASE TABLE` vs view materialization via `information_schema.tables` |
 
 **No-Refactoring guidance (IDs 12/15/18/21/24):** The `_summary.md` includes a static section with `git diff main...HEAD -- models/gold/mart/` commands for reviewers to check mart view refactoring manually.
 
@@ -212,3 +256,16 @@ Both require Python `>=3.11,<3.12`, an OpenAI API key, and a running PostgreSQL 
 ## Experiment structure
 
 Task briefs live in `experiments/`. Each specifies model paths the participant may touch, the task, a completion signal (commit message header), and prohibitions. Experiment 0 targets the denormalized pipeline.
+
+## Experiment 0 — status
+
+All three evaluation steps are complete for all four participants.
+
+| Participant | Group | Qual score | Quant completeness | Notes |
+|---|---|---|---|---|
+| `agt_abg` | agent (baseline) | 329 | full | 3.4 h, 12.6M tokens, $1.92 |
+| `agt_ws` | agent (multi-agent) | 319 | full | 4 sessions × 24 min total, $8.68 |
+| `agt_bro` | agent (harnessed) | 318 | partial | 5.2 min; tokens estimated from content length |
+| `dbt_max` | control (human) | 175 | n/a | no LLM metrics |
+
+Combined output: `evaluation/results/experiment_0/experiment_0_combined.csv`.

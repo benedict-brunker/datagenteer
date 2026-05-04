@@ -155,33 +155,106 @@ def _parse_ws_sessions(session_dir: Path) -> dict[str, Any]:
 
 def _parse_bro_conversation(conv_json: Path) -> dict[str, Any]:
     """
-    Best-effort recovery from the CLI conversation log.
-    Only session duration can be derived; all token/cost metrics are absent.
+    Extract metrics from CLI conversation log by parsing per-turn embedded metrics.
+
+    Each agent turn (except the initial greeting) contains a '5. Metrics' JSON
+    block logged by the guardrails system.  Duration and tool-call counts are
+    non-zero in every turn and are summed directly.  Token counts are zero for
+    most turns due to a logging gap in the dbt_model_change code path; for those
+    turns prompt_tokens are estimated from user message content length and
+    completion_tokens from agent response content length (÷4 chars/token).
+    One turn (Q5.md analysis, message 14) has real logged values and those are
+    used directly.  Cost is estimated at gpt-4o-mini rates throughout.
     """
+    _PROMPT_COST_PER_TOKEN = 0.00015 / 1000   # gpt-4o-mini input
+    _COMPLETION_COST_PER_TOKEN = 0.00060 / 1000  # gpt-4o-mini output
+    _CHARS_PER_TOKEN = 4
+
     with conv_json.open() as f:
         d = json.load(f)
+
     start = _isoparse(d["created_at_utc"])
     end = _isoparse(d["last_updated_utc"])
-    duration = (end - start).total_seconds()
+    total_duration_s = round((end - start).total_seconds(), 1)
+
+    messages = d["messages"]
+    agent_duration_s = 0.0
+    total_tool_calls = 0
+    prompt_tokens = 0
+    completion_tokens = 0
+    estimated_cost_usd = 0.0
+
+    for i, msg in enumerate(messages):
+        if msg["role"] != "agent" or i == 0:
+            continue  # skip initial greeting
+
+        agent_content = msg["content"]
+
+        # Parse embedded metrics JSON block
+        metrics_match = re.search(
+            r"5\. Metrics\s*\n(\{.*?\n\})", agent_content, re.DOTALL
+        )
+        embedded: dict[str, Any] = {}
+        if metrics_match:
+            try:
+                embedded = json.loads(metrics_match.group(1))
+            except (json.JSONDecodeError, ValueError):
+                pass
+
+        # Duration and tool calls are reliably non-zero in every turn
+        dur = embedded.get("total_session_duration_s") or 0.0
+        agent_duration_s += dur
+
+        calls = embedded.get("total_tool_calls") or 0
+        total_tool_calls += calls
+
+        # Token handling: use real logged values where non-zero, else estimate
+        turn_prompt = embedded.get("prompt_tokens") or 0
+        turn_completion = embedded.get("completion_tokens") or 0
+        turn_cost = embedded.get("estimated_cost_usd") or 0.0
+
+        if turn_prompt and turn_completion:
+            prompt_tokens += turn_prompt
+            completion_tokens += turn_completion
+            estimated_cost_usd += turn_cost
+        else:
+            user_content = (
+                messages[i - 1]["content"]
+                if i > 0 and messages[i - 1]["role"] == "user"
+                else ""
+            )
+            # Strip metrics block before estimating completion length
+            agent_text = re.sub(
+                r"\n?5\. Metrics\s*\n\{.*?\n\}", "", agent_content, flags=re.DOTALL
+            ).strip()
+
+            est_p = len(user_content) // _CHARS_PER_TOKEN
+            est_c = len(agent_text) // _CHARS_PER_TOKEN
+            prompt_tokens += est_p
+            completion_tokens += est_c
+            estimated_cost_usd += (
+                est_p * _PROMPT_COST_PER_TOKEN + est_c * _COMPLETION_COST_PER_TOKEN
+            )
 
     return {
         "num_sessions": 1,
-        "total_duration_s": round(duration, 1),
-        "agent_duration_s": None,
-        "human_wait_s": None,
-        "total_tokens": None,
-        "prompt_tokens": None,
-        "completion_tokens": None,
-        "estimated_cost_usd": None,
-        "total_tool_calls": None,
-        "dbt_build_latency_s": None,
-        "human_interventions": None,
+        "total_duration_s": total_duration_s,
+        "agent_duration_s": round(agent_duration_s, 1),
+        "human_wait_s": round(total_duration_s - agent_duration_s, 1),
+        "total_tokens": prompt_tokens + completion_tokens,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "estimated_cost_usd": round(estimated_cost_usd, 4),
+        "total_tool_calls": total_tool_calls,
+        "dbt_build_latency_s": 0.0,  # confirmed zero across all turns
+        "human_interventions": None,  # guardrail approvals track query safety, not task turns
         "repair_cycles": None,
         "quant_completeness": "partial",
         "quant_notes": (
-            "task-level session metrics not logged; "
-            "duration recovered from qual/cli_session conversation log; "
-            "token/cost/tool metrics absent"
+            "duration from session timestamps; agent_duration_s and tool_calls from "
+            "embedded per-turn metrics; prompt/completion tokens: 1 turn from API "
+            "response (4360/802), 8 turns estimated from content length at 4 chars/token; "
+            "cost estimated at gpt-4o-mini rates (0.15/0.60 per M tokens)"
         ),
     }
 
@@ -245,9 +318,11 @@ def _load_quant(participant_id: str, participant_dir: Path) -> dict[str, Any]:
     if session_files:
         return _parse_abg_session(session_files[0])
 
-    # agt_bro fallback: recover duration from qual conversation log
+    # agt_bro fallback: recover metrics from qual conversation log (may be in a subdir)
     qual_dir = participant_dir / "qual"
-    conv_files = sorted(qual_dir.glob("cli_session_*.json"))
+    conv_files = sorted(qual_dir.glob("cli_session_*.json")) or sorted(
+        qual_dir.glob("*/cli_session_*.json")
+    )
     if conv_files:
         print(
             f"  [{participant_id}] no task-level session metrics found; "
@@ -457,11 +532,17 @@ def _write_harmonization_notes(
         "also provided.",
         "",
         "### agt_bro",
-        "The `quant/` folder contains `agent_metrics.jsonl` — two records from an analytics query",
-        "agent answering a test question post-task (~8 seconds each). This does not capture the",
-        "coding/refactoring session. No other quant file was provided. Duration was recovered from",
-        "the CLI conversation log (`qual/cli_session_*.json`) using start/end timestamps.",
-        "Token, cost, and tool-call metrics could not be recovered.",
+        "No dedicated quant file was produced for the coding/refactoring session. Metrics are",
+        "recovered from the CLI conversation log (`qual/conversation/cli_session_*.json`).",
+        "The guardrails system embedded a `5. Metrics` JSON block in every agent turn, so",
+        "session duration and tool-call counts are exact (summed across 9 turns).",
+        "Token counts were only logged for turns that hit the `dbt_file_content_generate` code",
+        "path (1 of 9 turns: 4360 prompt / 802 completion); the remaining 8 turns have zeroed",
+        "token fields due to a logging gap in the dbt model-change path.  For those turns,",
+        "prompt_tokens are estimated from user message character count and completion_tokens from",
+        "agent response character count (÷4 chars/token).  Cost is estimated at gpt-4o-mini rates.",
+        "The `quant/agent_metrics.jsonl` contains two pre-task analytics test queries (April 19,",
+        "four days before the main session) and is excluded from session metrics.",
         "",
         "### dbt_max",
         "Human control group. No LLM session metrics exist by design. A latency CSV",
@@ -493,7 +574,11 @@ def _write_harmonization_notes(
         "(agt_ws only tracks build); this difference is documented in `quant_notes`.",
         "",
         "### agt_bro recovery",
-        "Only `total_duration_s` (311.5 s) was recoverable. All other quant fields are null.",
+        "Metrics extracted from per-turn embedded JSON blocks in the CLI conversation log.",
+        "`total_duration_s` (311.5 s) from session start/end timestamps.",
+        "`agent_duration_s` (227.3 s) and `total_tool_calls` (55) summed from embedded metrics.",
+        "Token counts: 1 turn with real API values (4360/802); 8 turns estimated from content",
+        "length at 4 chars/token.  `estimated_cost_usd` at gpt-4o-mini rates.",
         "`quant_completeness = partial`.",
         "",
         "### dbt_max",
@@ -509,10 +594,12 @@ def _write_harmonization_notes(
         "",
         "## 3. Data gaps and caveats",
         "",
-        "- **agt_bro task metrics missing**: the collaborator logged an analytics query agent",
-        "  rather than the coding session. Token/cost/tool-call data cannot be recovered.",
-        "  Duration (5.2 min) should be treated as a lower bound — agent startup overhead",
-        "  may not be captured.",
+        "- **agt_bro token estimates imprecise**: 8 of 9 turns have zero logged token counts",
+        "  (logging gap in dbt model-change code path).  Estimates use user/agent content",
+        "  character counts ÷4, which undercounts prompt_tokens (misses system prompt and",
+        "  conversation history injected into the LLM context) and may miscount completion_tokens",
+        "  (agent content includes tool output and formatting beyond raw LLM output).",
+        "  All token/cost figures should be treated as approximations.",
         "- **dbt_max no session metrics**: expected; human control group.",
         "- **agt_abg dbt_build_latency_s includes compile time**: agt_ws tracks build only.",
         "  Direct comparison of this field between the two is not reliable.",

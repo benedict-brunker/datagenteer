@@ -3,7 +3,13 @@ retail_dbt_agentic/
 retail_dbt_robotic/ 
 iLab_Project6/
 
-*.csv
+# Large datasets 
+postgres_setup/data/
+
+# Large logs 
+*session*
+*.log
+
 *Zone.Identifier
 
 # Virtual environments

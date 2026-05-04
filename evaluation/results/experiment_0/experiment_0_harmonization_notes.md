@@ -1,6 +1,6 @@
 # Harmonization Notes — experiment_0
 
-Generated: 2026-05-04T06:09:51Z
+Generated: 2026-05-04T11:52:31Z
 
 ---
 
@@ -120,9 +120,9 @@ Each row is one participant. Columns:
 
 | Participant | Group | Quant completeness | Qual score | Total duration (s) | Est. cost (USD) |
 |---|---|---|---|---|---|
-| `agt_abg` | agent | full | 459 | 12131 | $1.92 |
-| `agt_bro` | agent | partial | 499 | 312 | — |
-| `agt_ws` | agent | full | 445 | 1444 | $8.68 |
-| `dbt_max` | control | n/a | 380 | — | — |
+| `agt_abg` | agent | absent | 329 | — | — |
+| `agt_bro` | agent | absent | 318 | — | — |
+| `agt_ws` | agent | absent | 319 | — | — |
+| `dbt_max` | control | n/a | 175 | — | — |
 
 Latency rows consolidated: 20

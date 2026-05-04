@@ -26,9 +26,9 @@ If no fact table override is given, the check auto-discovers the fact table by
 finding the relation with the most surrogate key (_sk) columns in the schema.
 
 Results are written to:
-    evaluation/results/<experiment>/<schema_prefix>.csv             — one row per check
-    evaluation/results/<experiment>/<schema_prefix>_detail.json     — full detail blobs
-    evaluation/results/<experiment>/<schema_prefix>_summary.md      — human-readable summary
+    evaluation/results/<experiment>/<schema_prefix>/<schema_prefix>.csv          — one row per check
+    evaluation/results/<experiment>/<schema_prefix>/<schema_prefix>_detail.json  — full detail blobs
+    evaluation/results/<experiment>/<schema_prefix>/<schema_prefix>_summary.md   — human-readable summary
 """
 
 from __future__ import annotations
@@ -113,7 +113,7 @@ def _write_results(
         qualef = _load_qualef_index()
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    out_dir = results_root / experiment
+    out_dir = results_root / experiment / schema_prefix
     out_dir.mkdir(parents=True, exist_ok=True)
 
     csv_path = out_dir / f"{schema_prefix}.csv"

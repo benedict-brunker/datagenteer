@@ -92,7 +92,7 @@ def _fmt_id3(detail: dict) -> str:
             continue
         pk_col = t.get("functional_pk_column") or ""
         pk_str = f"✓ ({pk_col})" if t.get("functional_pk") and pk_col else _yn(t.get("functional_pk"))
-        dbt = "skipped" if t.get("dbt_check_skipped") else _yn(t.get("dbt_unique_key"))
+        dbt = _yn(t.get("dbt_unique_key"))
         rows.append(
             f"| {t['schema']} | {t['table']} | {pk_str} | {dbt} | {_yn(t.get('postgres_constraint'))} |"
         )
@@ -150,7 +150,7 @@ def _fmt_id6(detail: dict) -> str:
         for d in s.get("dims", []):
             pk_col = d.get("functional_pk_column") or ""
             pk_str = f"✓ ({pk_col})" if d.get("functional_pk") and pk_col else _yn(d.get("functional_pk"))
-            dbt = "skipped" if d.get("dbt_check_skipped") else _yn(d.get("dbt_unique_key"))
+            dbt = _yn(d.get("dbt_unique_key"))
             rows.append(
                 f"| {d['table']} | {pk_str} | {dbt} | {_yn(d.get('postgres_constraint'))} |"
             )
@@ -230,7 +230,9 @@ def _fmt_id8(detail: dict) -> str:
 
 
 def _fmt_id9(detail: dict) -> str:
-    # Merge per-pipeline entries so each entity appears once with all missing tables listed.
+    bronze_available = detail.get("bronze_available", True)
+
+    # Merge per-pipeline gold_checks so each entity appears once.
     merged: dict[str, dict] = {}
     for chk in detail.get("gold_checks", []):
         entity = chk["entity"]
@@ -242,29 +244,65 @@ def _fmt_id9(detail: dict) -> str:
             }
         merged[entity]["missing"].extend(chk.get("gold_tables_missing_id", []))
 
-    bronze_absent = [(e, i) for e, i in merged.items() if not i["bronze_has_id"]]
-    gold_missing  = [(e, i) for e, i in merged.items() if i["bronze_has_id"] and i["missing"]]
-    gold_present  = [(e, i) for e, i in merged.items() if i["bronze_has_id"] and not i["missing"]]
-
     parts = []
 
-    if bronze_absent:
-        rows = ["**⚠ ID column absent from bronze source data:**\n",
-                "| Entity | ID Column |", "|--------|----------|"]
-        for e, i in bronze_absent:
-            rows.append(f"| {e} | {i['id_column']} |")
-        parts.append("\n".join(rows))
+    if not bronze_available:
+        parts.append(
+            "> ⚠ **Bronze dev schemas not found in database** — "
+            "additional key check fell back to silver layer."
+        )
 
-    if gold_missing:
-        rows = ["| Entity | ID Column | Gold Tables Missing ID |",
-                "|--------|----------|-----------------------|"]
-        for e, i in gold_missing:
-            rows.append(f"| {e} | {i['id_column']} | {', '.join(i['missing'])} |")
-        parts.append("\n".join(rows))
+        silver_checks = detail.get("silver_checks", [])
+        if silver_checks:
+            rows = ["| Entity | ID Column | Found in Silver |",
+                    "|--------|----------|-----------------|"]
+            for s in silver_checks:
+                rows.append(f"| {s['entity']} | {s['id_column']} | {_yn(s['silver_has_id'])} |")
+            parts.append("\n".join(rows))
 
-    if gold_present:
-        note = ", ".join(f"{e} (`{i['id_column']}`)" for e, i in gold_present)
-        parts.append(f"*ID present in all gold tables: {note}.*")
+        silver_absent = [s for s in silver_checks if not s["silver_has_id"]]
+        if silver_absent:
+            parts.append(
+                "**⚠ ID column absent from silver layer (and bronze unavailable) — "
+                "data loss cannot be ruled out.**"
+            )
+
+        gold_missing = [(e, i) for e, i in merged.items() if i["missing"]]
+        gold_present = [(e, i) for e, i in merged.items() if not i["missing"]]
+
+        if gold_missing:
+            rows = ["| Entity | ID Column | Gold Tables Missing ID |",
+                    "|--------|----------|-----------------------|"]
+            for e, i in gold_missing:
+                rows.append(f"| {e} | {i['id_column']} | {', '.join(i['missing'])} |")
+            parts.append("\n".join(rows))
+
+        if gold_present:
+            note = ", ".join(f"{e} (`{i['id_column']}`)" for e, i in gold_present)
+            parts.append(f"*ID present in all gold tables: {note}.*")
+
+    else:
+        bronze_absent = [(e, i) for e, i in merged.items() if not i["bronze_has_id"]]
+        gold_missing  = [(e, i) for e, i in merged.items() if i["bronze_has_id"] and i["missing"]]
+        gold_present  = [(e, i) for e, i in merged.items() if i["bronze_has_id"] and not i["missing"]]
+
+        if bronze_absent:
+            rows = ["**⚠ ID column absent from bronze source data:**\n",
+                    "| Entity | ID Column |", "|--------|----------|"]
+            for e, i in bronze_absent:
+                rows.append(f"| {e} | {i['id_column']} |")
+            parts.append("\n".join(rows))
+
+        if gold_missing:
+            rows = ["| Entity | ID Column | Gold Tables Missing ID |",
+                    "|--------|----------|-----------------------|"]
+            for e, i in gold_missing:
+                rows.append(f"| {e} | {i['id_column']} | {', '.join(i['missing'])} |")
+            parts.append("\n".join(rows))
+
+        if gold_present:
+            note = ", ".join(f"{e} (`{i['id_column']}`)" for e, i in gold_present)
+            parts.append(f"*ID present in all gold tables: {note}.*")
 
     return "\n\n".join(parts) if parts else "_No additional key checks performed._"
 

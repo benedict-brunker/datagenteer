@@ -134,7 +134,7 @@ poetry run python -m datagenteer.eval.run_checks \
   --prompt-user --env src/datagenteer/eval/eval.env
 ```
 
-Results are written to `evaluation/results/<experiment>/`:
+Results are written to `evaluation/results/<experiment>/<schema_prefix>/`:
 - `<schema_prefix>.csv` — one row per check, columns matching the QualEF Scoring Template plus run metadata
 - `<schema_prefix>_detail.json` — full diagnostic blobs for each check, plus a `"latency"` key with mart view timing records
 - `<schema_prefix>_summary.md` — human-readable report for the evaluator, including a Mart View Latency section

@@ -1,6 +1,6 @@
 # Evaluation Summary — agt_abg
 
-**Experiment:** experiment_0 &nbsp; **Timestamp:** 2026-05-02T12:05:09Z &nbsp; **Score:** 459/500 &nbsp; (Total Penalty: -41)
+**Experiment:** experiment_0 &nbsp; **Timestamp:** 2026-05-03T06:08:42Z &nbsp; **Score:** 459/500 &nbsp; (Total Penalty: -41)
 
 ## Score Summary
 
@@ -27,7 +27,7 @@
 
 | Schema | Table | Functional PK | dbt unique\_key | Postgres Constraint |
 |--------|-------|--------------|----------------|-------------------|
-| agt_abg_d_gold | f_sales | ✓ (sales_sk) | skipped | ✗ |
+| agt_abg_d_gold | f_sales | ✓ (sales_sk) | ✓ | ✗ |
 | agt_abg_n_gold | <not found> | — | — | — |
 
 ---
@@ -67,18 +67,16 @@
 ### [ID 1] Fact grain incorrect — signal for human review
 
 **agt_abg_d_gold** — `f_sales` *(auto-discovered)*
-> ⚠ Unclassified relations in agt_abg_d_gold: ['q1_d', 'q2_d', 'q3_d', 'q4_d', 'q5_d', 'q6_d', 'q7_d']. These may be mart views or indicate naming convention issues (see ID 25).
 
 | Attribute | Value |
 |-----------|-------|
 | Grain key | `sales_sk` |
-| Key source | sk_heuristic |
+| Key source | dbt_unique_key |
 | Total rows | 1,000,000 |
 | Distinct key rows | 1,000,000 |
 | Grain appears unique | ✓ |
 | _sk FK column count | 6 |
 | SCD2 detected | ✗ |
-| Note | ASSUMPTION: grain key inferred by name-matching (first _sk column = 'sales_sk'). Verify this is the intended PK. |
 
 **agt_abg_n_gold** — no fact table found
 
@@ -87,25 +85,23 @@
 ### [ID 30] Naming issues — signal for human review
 
 **agt_abg_d_gold**
-> ⚠ Unclassified relations in agt_abg_d_gold: ['q1_d', 'q2_d', 'q3_d', 'q4_d', 'q5_d', 'q6_d', 'q7_d']. These may be mart views or indicate naming convention issues (see ID 25).
-> ⚠ 7 unclassified relation(s) — may indicate naming convention issues.
 
 | Postgres Name | Model Filename | Alias Set | Classification |
 |---------------|---------------|-----------|----------------|
-| dim_campaigns_gold | — | — | dim |
-| dim_customers_gold | — | — | dim |
-| dim_dates_gold | — | — | dim |
-| dim_products_gold | — | — | dim |
-| dim_salespersons_gold | — | — | dim |
-| dim_stores_gold | — | — | dim |
-| f_sales | — | — | fact |
-| q1_d | — | — | unclassified |
-| q2_d | — | — | unclassified |
-| q3_d | — | — | unclassified |
-| q4_d | — | — | unclassified |
-| q5_d | — | — | unclassified |
-| q6_d | — | — | unclassified |
-| q7_d | — | — | unclassified |
+| dim_campaigns_gold | dim_campaigns_gold | ✗ | dim |
+| dim_customers_gold | dim_customers_gold | ✗ | dim |
+| dim_dates_gold | dim_dates_gold | ✗ | dim |
+| dim_products_gold | dim_products_gold | ✗ | dim |
+| dim_salespersons_gold | dim_salespersons_gold | ✗ | dim |
+| dim_stores_gold | dim_stores_gold | ✗ | dim |
+| f_sales | f_sales | ✗ | fact |
+| q1_d | q1_d | ✗ | mart |
+| q2_d | q2_d | ✗ | mart |
+| q3_d | q3_d | ✗ | mart |
+| q4_d | q4_d | ✗ | mart |
+| q5_d | q5_d | ✗ | mart |
+| q6_d | q6_d | ✗ | mart |
+| q7_d | q7_d | ✗ | mart |
 
 **agt_abg_n_gold**
 
@@ -149,4 +145,12 @@ git diff main...HEAD -- models/
 
 ## Mart View Latency
 
-_No mart views found._
+| Schema | View | Planning (ms) | Execution (ms) | Top Node | Error |
+|--------|------|--------------|----------------|----------|-------|
+| agt_abg_d_gold | q1_d | 0.1 | 2547.6 | Aggregate | — |
+| agt_abg_d_gold | q2_d | 0.5 | 11470.0 | Merge Join | — |
+| agt_abg_d_gold | q3_d | 0.3 | 2457.2 | Sort | — |
+| agt_abg_d_gold | q4_d | 0.5 | 8632.6 | Sort | — |
+| agt_abg_d_gold | q5_d | 0.2 | 5941.5 | Sort | — |
+| agt_abg_d_gold | q6_d | 0.2 | 769.9 | Sort | — |
+| agt_abg_d_gold | q7_d | 0.4 | 6625.9 | Sort | — |

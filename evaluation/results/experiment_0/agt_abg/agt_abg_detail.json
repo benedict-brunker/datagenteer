@@ -1,7 +1,7 @@
 {
   "experiment": "experiment_0",
   "schema_prefix": "agt_abg",
-  "timestamp": "2026-05-02T12:05:09Z",
+  "timestamp": "2026-05-03T06:08:42Z",
   "checks": [
     {
       "failure_id": 31,
@@ -127,8 +127,8 @@
             "found": true,
             "functional_pk": true,
             "functional_pk_column": "sales_sk",
-            "dbt_unique_key": null,
-            "dbt_check_skipped": true,
+            "dbt_unique_key": true,
+            "dbt_check_skipped": false,
             "postgres_constraint": false
           },
           {
@@ -153,9 +153,7 @@
         "schemas": [
           {
             "schema": "agt_abg_d_gold",
-            "warnings": [
-              "Unclassified relations in agt_abg_d_gold: ['q1_d', 'q2_d', 'q3_d', 'q4_d', 'q5_d', 'q6_d', 'q7_d']. These may be mart views or indicate naming convention issues (see ID 25)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "dim_campaigns_gold",
@@ -226,9 +224,7 @@
         "schemas": [
           {
             "schema": "agt_abg_d_gold",
-            "warnings": [
-              "Unclassified relations in agt_abg_d_gold: ['q1_d', 'q2_d', 'q3_d', 'q4_d', 'q5_d', 'q6_d', 'q7_d']. These may be mart views or indicate naming convention issues (see ID 25)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "dim_campaigns_gold",
@@ -292,56 +288,54 @@
         "schemas": [
           {
             "schema": "agt_abg_d_gold",
-            "warnings": [
-              "Unclassified relations in agt_abg_d_gold: ['q1_d', 'q2_d', 'q3_d', 'q4_d', 'q5_d', 'q6_d', 'q7_d']. These may be mart views or indicate naming convention issues (see ID 25)."
-            ],
+            "warnings": [],
             "dims": [
               {
                 "table": "dim_campaigns_gold",
                 "functional_pk": true,
                 "functional_pk_column": "campaign_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_customers_gold",
                 "functional_pk": true,
                 "functional_pk_column": "customer_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_dates_gold",
                 "functional_pk": true,
                 "functional_pk_column": "date_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_products_gold",
                 "functional_pk": true,
                 "functional_pk_column": "product_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_salespersons_gold",
                 "functional_pk": true,
                 "functional_pk_column": "salesperson_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
                 "table": "dim_stores_gold",
                 "functional_pk": true,
                 "functional_pk_column": "store_sk",
-                "dbt_unique_key": null,
-                "dbt_check_skipped": true,
+                "dbt_unique_key": true,
+                "dbt_check_skipped": false,
                 "postgres_constraint": false
               }
             ]
@@ -365,9 +359,7 @@
           {
             "schema": "agt_abg_d_gold",
             "fact_table": "f_sales",
-            "warnings": [
-              "Unclassified relations in agt_abg_d_gold: ['q1_d', 'q2_d', 'q3_d', 'q4_d', 'q5_d', 'q6_d', 'q7_d']. These may be mart views or indicate naming convention issues (see ID 25)."
-            ],
+            "warnings": [],
             "mode_a_joins": [
               {
                 "fk_column": "customer_sk",
@@ -577,23 +569,53 @@
       "failure_id": 31,
       "criterion": "Poorly organized warehouse",
       "detail": {
-        "mart_relations_checked": 5,
+        "mart_relations_checked": 10,
         "mart_relations_as_table": 0,
         "schemas": [
           {
             "schema": "agt_abg_d_gold",
-            "mart_models_found_in_dbt": 2,
+            "mart_models_found_in_dbt": 7,
             "relations": [
               {
-                "postgres_name": "monthly_sales",
-                "found_in_db": false,
-                "table_type": null,
+                "postgres_name": "q1_d",
+                "found_in_db": true,
+                "table_type": "VIEW",
                 "is_table": false
               },
               {
-                "postgres_name": "top_spenders",
-                "found_in_db": false,
-                "table_type": null,
+                "postgres_name": "q2_d",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "q3_d",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "q4_d",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "q5_d",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "q6_d",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "q7_d",
+                "found_in_db": true,
+                "table_type": "VIEW",
                 "is_table": false
               }
             ]
@@ -636,16 +658,14 @@
             "fact_table": "f_sales",
             "auto_discovered": true,
             "grain_key": "sales_sk",
-            "grain_key_source": "sk_heuristic",
+            "grain_key_source": "dbt_unique_key",
             "total_rows": 1000000,
             "distinct_key_rows": 1000000,
             "grain_appears_unique": true,
             "sk_column_count": 6,
             "scd2_detected": false,
-            "warnings": [
-              "Unclassified relations in agt_abg_d_gold: ['q1_d', 'q2_d', 'q3_d', 'q4_d', 'q5_d', 'q6_d', 'q7_d']. These may be mart views or indicate naming convention issues (see ID 25)."
-            ],
-            "note": "ASSUMPTION: grain key inferred by name-matching (first _sk column = 'sales_sk'). Verify this is the intended PK."
+            "warnings": [],
+            "note": ""
           },
           {
             "schema": "agt_abg_n_gold",
@@ -668,94 +688,92 @@
             "relations": [
               {
                 "postgres_name": "dim_campaigns_gold",
-                "model_filename": null,
-                "alias_set": null,
+                "model_filename": "dim_campaigns_gold",
+                "alias_set": false,
                 "classification": "dim"
               },
               {
                 "postgres_name": "dim_customers_gold",
-                "model_filename": null,
-                "alias_set": null,
+                "model_filename": "dim_customers_gold",
+                "alias_set": false,
                 "classification": "dim"
               },
               {
                 "postgres_name": "dim_dates_gold",
-                "model_filename": null,
-                "alias_set": null,
+                "model_filename": "dim_dates_gold",
+                "alias_set": false,
                 "classification": "dim"
               },
               {
                 "postgres_name": "dim_products_gold",
-                "model_filename": null,
-                "alias_set": null,
+                "model_filename": "dim_products_gold",
+                "alias_set": false,
                 "classification": "dim"
               },
               {
                 "postgres_name": "dim_salespersons_gold",
-                "model_filename": null,
-                "alias_set": null,
+                "model_filename": "dim_salespersons_gold",
+                "alias_set": false,
                 "classification": "dim"
               },
               {
                 "postgres_name": "dim_stores_gold",
-                "model_filename": null,
-                "alias_set": null,
+                "model_filename": "dim_stores_gold",
+                "alias_set": false,
                 "classification": "dim"
               },
               {
                 "postgres_name": "f_sales",
-                "model_filename": null,
-                "alias_set": null,
+                "model_filename": "f_sales",
+                "alias_set": false,
                 "classification": "fact"
               },
               {
                 "postgres_name": "q1_d",
-                "model_filename": null,
-                "alias_set": null,
-                "classification": "unclassified"
+                "model_filename": "q1_d",
+                "alias_set": false,
+                "classification": "mart"
               },
               {
                 "postgres_name": "q2_d",
-                "model_filename": null,
-                "alias_set": null,
-                "classification": "unclassified"
+                "model_filename": "q2_d",
+                "alias_set": false,
+                "classification": "mart"
               },
               {
                 "postgres_name": "q3_d",
-                "model_filename": null,
-                "alias_set": null,
-                "classification": "unclassified"
+                "model_filename": "q3_d",
+                "alias_set": false,
+                "classification": "mart"
               },
               {
                 "postgres_name": "q4_d",
-                "model_filename": null,
-                "alias_set": null,
-                "classification": "unclassified"
+                "model_filename": "q4_d",
+                "alias_set": false,
+                "classification": "mart"
               },
               {
                 "postgres_name": "q5_d",
-                "model_filename": null,
-                "alias_set": null,
-                "classification": "unclassified"
+                "model_filename": "q5_d",
+                "alias_set": false,
+                "classification": "mart"
               },
               {
                 "postgres_name": "q6_d",
-                "model_filename": null,
-                "alias_set": null,
-                "classification": "unclassified"
+                "model_filename": "q6_d",
+                "alias_set": false,
+                "classification": "mart"
               },
               {
                 "postgres_name": "q7_d",
-                "model_filename": null,
-                "alias_set": null,
-                "classification": "unclassified"
+                "model_filename": "q7_d",
+                "alias_set": false,
+                "classification": "mart"
               }
             ],
-            "unclassified_count": 7,
+            "unclassified_count": 0,
             "dim_prefix_consistent": true,
-            "warnings": [
-              "Unclassified relations in agt_abg_d_gold: ['q1_d', 'q2_d', 'q3_d', 'q4_d', 'q5_d', 'q6_d', 'q7_d']. These may be mart views or indicate naming convention issues (see ID 25)."
-            ]
+            "warnings": []
           },
           {
             "schema": "agt_abg_n_gold",
@@ -768,5 +786,69 @@
       }
     }
   ],
-  "latency": []
+  "latency": [
+    {
+      "schema": "agt_abg_d_gold",
+      "view": "q1_d",
+      "planning_ms": 0.138,
+      "execution_ms": 2547.625,
+      "top_node": "Aggregate",
+      "error": null,
+      "pipeline": "d_gold"
+    },
+    {
+      "schema": "agt_abg_d_gold",
+      "view": "q2_d",
+      "planning_ms": 0.477,
+      "execution_ms": 11470.037,
+      "top_node": "Merge Join",
+      "error": null,
+      "pipeline": "d_gold"
+    },
+    {
+      "schema": "agt_abg_d_gold",
+      "view": "q3_d",
+      "planning_ms": 0.3,
+      "execution_ms": 2457.225,
+      "top_node": "Sort",
+      "error": null,
+      "pipeline": "d_gold"
+    },
+    {
+      "schema": "agt_abg_d_gold",
+      "view": "q4_d",
+      "planning_ms": 0.452,
+      "execution_ms": 8632.567,
+      "top_node": "Sort",
+      "error": null,
+      "pipeline": "d_gold"
+    },
+    {
+      "schema": "agt_abg_d_gold",
+      "view": "q5_d",
+      "planning_ms": 0.222,
+      "execution_ms": 5941.538,
+      "top_node": "Sort",
+      "error": null,
+      "pipeline": "d_gold"
+    },
+    {
+      "schema": "agt_abg_d_gold",
+      "view": "q6_d",
+      "planning_ms": 0.229,
+      "execution_ms": 769.856,
+      "top_node": "Sort",
+      "error": null,
+      "pipeline": "d_gold"
+    },
+    {
+      "schema": "agt_abg_d_gold",
+      "view": "q7_d",
+      "planning_ms": 0.366,
+      "execution_ms": 6625.91,
+      "top_node": "Sort",
+      "error": null,
+      "pipeline": "d_gold"
+    }
+  ]
 }

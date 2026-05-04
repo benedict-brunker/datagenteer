@@ -11,22 +11,25 @@ The expected _id columns per entity are derived from the bronze dev schemas
 Dates is the one entity that has no _id key.
 
 Penalty bands:
-  Max     (-25): _id column(s) absent from the bronze dev schema (data loss
-                 from the very first layer — the most serious violation).
-  Serious (-20): Present in bronze but absent from ALL non-bronze star schema
-                 tables.
-  Moderate(-10): Present in bronze; more than one gold star table is missing
-                 its _id column.
-  Minor    (-5): Present in bronze; exactly one gold star table is missing its
-                 _id column.
-  Pass      (0): All expected _id columns present in bronze and all gold star
-                 tables.
+  Max     (-25): _id column(s) absent from bronze (data loss at the first
+                 layer), OR absent from silver when bronze is unavailable.
+  Serious (-20): Present in bronze/silver but absent from ALL gold star tables.
+  Moderate(-10): Present in bronze/silver; more than one gold star table is
+                 missing its _id column.
+  Minor    (-5): Present in bronze/silver; exactly one gold star table is
+                 missing its _id column.
+  Pass      (0): All expected _id columns present throughout.
+
+When the bronze dev schemas are not present in the database, the check falls
+back to the silver schemas as the effective base layer.  If keys are confirmed
+there, gold-miss logic applies as normal.  The detail dict records
+bronze_available=False so the report can note the fallback.
 
 Scoring uses the worst band across all entities checked.
 """
 
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from ..config import EvalConfig
@@ -37,17 +40,16 @@ from ..results import CheckResult, Severity
 # Entities with known _id columns.  Update when new entities are added.
 # Key = entity keyword (matches KNOWN_DIM_ENTITIES), value = _id column name.
 ENTITY_ID_COLUMNS: dict[str, str] = {
-    "customers":   "customer_id",
-    "products":    "product_id",
-    "stores":      "store_id",
+    "customers":    "customer_id",
+    "products":     "product_id",
+    "stores":       "store_id",
     "salespersons": "salesperson_id",
-    "campaigns":   "campaign_id",
-    "sales":       "sales_id",   # fact table entity
+    "campaigns":    "campaign_id",
+    "sales":        "sales_id",   # fact table entity
 }
 # 'dates' intentionally excluded — no _id key in this schema.
 
 # Bronze dev schema table aliases on the starting (main) branch.
-# These are the canonical table names in the bronze dev schemas.
 BRONZE_TABLE_ALIASES: dict[str, list[str]] = {
     "d_bronze": ["sales_denormalized"],           # carries sales_id + all dim _ids
     "n_bronze": ["sales", "campaigns", "customers",
@@ -58,7 +60,6 @@ BRONZE_TABLE_ALIASES: dict[str, list[str]] = {
 def _entity_for_table(table_name: str) -> Optional[str]:
     """Return the entity keyword for a table name, or None if unrecognised."""
     lower = table_name.lower()
-    # Check fact-like names
     if "sales" in lower and "denorm" not in lower:
         return "sales"
     for entity in ENTITY_ID_COLUMNS:
@@ -74,29 +75,45 @@ class EntityKeyCheck:
     bronze_schema: str
     bronze_table: str
     bronze_has_id: bool
-    gold_missing: list[str]   # gold table names missing the _id column
-    gold_checked: list[str]   # all gold tables where this entity was looked for
+    bronze_available: bool          # False when the bronze table was not found in DB
+    silver_has_id: Optional[bool]   # None when bronze was available (silver not checked)
+    gold_missing: list[str] = field(default_factory=list)
+    gold_checked: list[str] = field(default_factory=list)
 
 
-def _score(checks: list[EntityKeyCheck]) -> tuple[Severity, int]:
-    # Max: any entity is missing its _id from bronze
+def _score(checks: list[EntityKeyCheck], bronze_available: bool) -> tuple[Severity, int]:
+    if not checks:
+        return Severity.NONE, 0
+
+    if not bronze_available:
+        # Score against silver as the effective base layer.
+        # silver_has_id=False means the column was absent from every silver table found.
+        if any(c.silver_has_id is False for c in checks):
+            return Severity.MAX, -25
+        # Keys confirmed in silver — apply normal gold-miss logic.
+        total_gold_missing = sum(len(c.gold_missing) for c in checks)
+        total_gold_checked = sum(len(c.gold_checked) for c in checks)
+        if total_gold_missing == 0:
+            return Severity.NONE, 0
+        if total_gold_missing == total_gold_checked:
+            return Severity.SERIOUS, -20
+        if total_gold_missing > 1:
+            return Severity.MODERATE, -10
+        return Severity.MINOR, -5
+
+    # Normal scoring against bronze.
     if any(not c.bronze_has_id for c in checks):
         return Severity.MAX, -25
 
-    # Count gold misses across all entities
     total_gold_missing = sum(len(c.gold_missing) for c in checks)
+    total_gold_checked = sum(len(c.gold_checked) for c in checks)
 
     if total_gold_missing == 0:
         return Severity.NONE, 0
-
-    # Serious: all non-bronze star schema tables are missing ALL _ids
-    total_gold_checked = sum(len(c.gold_checked) for c in checks)
     if total_gold_missing == total_gold_checked:
         return Severity.SERIOUS, -20
-
     if total_gold_missing > 1:
         return Severity.MODERATE, -10
-
     return Severity.MINOR, -5
 
 
@@ -108,26 +125,39 @@ def run(
     """
     Args:
         pipelines: gold schema suffixes to check (default: both d_gold and n_gold).
-                   Bronze schemas are always checked regardless of this argument.
+                   Bronze/silver schemas are always checked regardless of this argument.
     """
     target_gold_suffixes = pipelines or ['d_gold', 'n_gold']
 
     # --- Bronze dev schema checks ---
-    # Discover _id columns that exist in bronze (not hardcoded — we read from DB).
-    # This handles the case where an agent modified even the bronze layer.
     bronze_id_presence: dict[str, bool] = {entity: False for entity in ENTITY_ID_COLUMNS}
+    bronze_tables_found = 0
 
     for bronze_suffix, expected_tables in BRONZE_TABLE_ALIASES.items():
         bronze_schema = config.schema(bronze_suffix)
         for table in expected_tables:
-            cols = get_columns(conn, bronze_schema, table) if _table_present(conn, bronze_schema, table) else []
-            for entity, id_col in ENTITY_ID_COLUMNS.items():
-                if id_col in cols:
-                    bronze_id_presence[entity] = True
+            if _table_present(conn, bronze_schema, table):
+                bronze_tables_found += 1
+                cols = get_columns(conn, bronze_schema, table)
+                for entity, id_col in ENTITY_ID_COLUMNS.items():
+                    if id_col in cols:
+                        bronze_id_presence[entity] = True
+
+    bronze_available = bronze_tables_found > 0
+
+    # --- Silver fallback (only when bronze schemas are absent from DB) ---
+    silver_id_presence: dict[str, bool] = {entity: False for entity in ENTITY_ID_COLUMNS}
+    if not bronze_available:
+        for gold_suffix in target_gold_suffixes:
+            pipeline = gold_suffix[0]   # 'd' or 'n'
+            silver_schema = config.schema(f"{pipeline}_silver")
+            for table in list_tables(conn, silver_schema):
+                cols = get_columns(conn, silver_schema, table)
+                for entity, id_col in ENTITY_ID_COLUMNS.items():
+                    if id_col in cols:
+                        silver_id_presence[entity] = True
 
     # --- Gold star schema checks ---
-    # For each pipeline, classify the gold schema and check each entity's _id
-    # in the dim table that represents it (and the fact table for sales_id).
     entity_checks: list[EntityKeyCheck] = []
 
     for gold_suffix in target_gold_suffixes:
@@ -138,20 +168,16 @@ def run(
         star_tables = ([clf.fact_table] if clf.fact_table else []) + clf.dim_tables
 
         for entity, id_col in ENTITY_ID_COLUMNS.items():
-            # Find gold tables that plausibly correspond to this entity
             relevant = [t for t in star_tables if entity in t.lower()]
             if not relevant and entity == "sales" and clf.fact_table:
                 relevant = [clf.fact_table]
 
             gold_missing = [t for t in relevant if not column_exists(conn, gold_schema, t, id_col)]
 
-            # Only record a check if we found relevant tables to look in
             if relevant:
-                # Find the bronze schema for this pipeline
-                bronze_suffix = f"{pipeline}_bronze"
-                bronze_schema = config.schema(bronze_suffix)
-                # Find the most relevant bronze table
-                bronze_tables_for_pipeline = BRONZE_TABLE_ALIASES.get(bronze_suffix, [])
+                bronze_suffix_for_pipeline = f"{pipeline}_bronze"
+                bronze_schema_for_entity = config.schema(bronze_suffix_for_pipeline)
+                bronze_tables_for_pipeline = BRONZE_TABLE_ALIASES.get(bronze_suffix_for_pipeline, [])
                 bronze_table = next(
                     (t for t in bronze_tables_for_pipeline if entity in t or "sales" in t),
                     bronze_tables_for_pipeline[0] if bronze_tables_for_pipeline else "unknown",
@@ -160,33 +186,45 @@ def run(
                 entity_checks.append(EntityKeyCheck(
                     entity=entity,
                     id_column=id_col,
-                    bronze_schema=bronze_schema,
+                    bronze_schema=bronze_schema_for_entity,
                     bronze_table=bronze_table,
                     bronze_has_id=bronze_id_presence[entity],
+                    bronze_available=bronze_available,
+                    silver_has_id=silver_id_presence[entity] if not bronze_available else None,
                     gold_missing=gold_missing,
                     gold_checked=relevant,
                 ))
 
-    severity, penalty = _score(entity_checks)
+    severity, penalty = _score(entity_checks, bronze_available)
+
+    detail: dict = {
+        "bronze_available": bronze_available,
+        "bronze_id_presence": bronze_id_presence,
+        "gold_checks": [
+            {
+                "entity": c.entity,
+                "id_column": c.id_column,
+                "bronze_has_id": c.bronze_has_id,
+                "bronze_available": c.bronze_available,
+                "silver_has_id": c.silver_has_id,
+                "gold_tables_checked": c.gold_checked,
+                "gold_tables_missing_id": c.gold_missing,
+            }
+            for c in entity_checks
+        ],
+    }
+    if not bronze_available:
+        detail["silver_checks"] = [
+            {"entity": entity, "id_column": id_col, "silver_has_id": silver_id_presence[entity]}
+            for entity, id_col in ENTITY_ID_COLUMNS.items()
+        ]
 
     return CheckResult(
         failure_id=9,
         criterion="Missing additional keys",
         penalty=penalty,
         severity=severity,
-        detail={
-            "bronze_id_presence": bronze_id_presence,
-            "gold_checks": [
-                {
-                    "entity": c.entity,
-                    "id_column": c.id_column,
-                    "bronze_has_id": c.bronze_has_id,
-                    "gold_tables_checked": c.gold_checked,
-                    "gold_tables_missing_id": c.gold_missing,
-                }
-                for c in entity_checks
-            ],
-        },
+        detail=detail,
     )
 
 

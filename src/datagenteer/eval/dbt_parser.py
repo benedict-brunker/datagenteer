@@ -132,3 +132,42 @@ def has_dbt_unique_key(
     if info is None:
         return None
     return info.unique_key is not None
+
+
+# Prefixes stripped when comparing model names across layers.
+# Longer / more-specific prefixes must appear before shorter ones that share a
+# leading substring (e.g. 'fct_' before 'f_') to avoid partial matches.
+_PIPELINE_PREFIXES = ('g_', 's_', 'b_', 'n_', 'd_')
+_TYPE_PREFIXES = ('fact_', 'fct_', 'dim_', 'mart_', 'f_')
+
+
+def _name_stem(name: str) -> str:
+    """Strip layer/type prefixes to produce a comparable name stem."""
+    s = name.lower()
+    for p in _PIPELINE_PREFIXES:
+        if s.startswith(p):
+            s = s[len(p):]
+            break
+    for p in _TYPE_PREFIXES:
+        if s.startswith(p):
+            s = s[len(p):]
+            break
+    return s
+
+
+def find_silver_model_for_gold(
+    models: dict[tuple[str, str, str], ModelInfo],
+    pipeline: str,
+    gold_postgres_name: str,
+) -> Optional[ModelInfo]:
+    """Return the silver-layer ModelInfo most likely upstream of a gold table.
+
+    Matches by stripping common layer/type prefixes from both names and
+    comparing the resulting stems.  Returns None when no clear match is found.
+    """
+    gold_stem = _name_stem(gold_postgres_name)
+    for (pip, layer, _), info in models.items():
+        if pip == pipeline and layer == 'silver':
+            if _name_stem(info.postgres_name) == gold_stem:
+                return info
+    return None

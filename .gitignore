@@ -29,6 +29,7 @@ __pycache__/
 !.env.example
 .pypirc
 poetry.toml
+.claude
 
 
 # Data

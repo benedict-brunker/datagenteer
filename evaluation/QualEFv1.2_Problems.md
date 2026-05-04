@@ -10,3 +10,7 @@ For some reason, we forgot to include anything about:
 
 - Type-casting 
 
+
+## BQ Analysis 
+
+- 

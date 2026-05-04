@@ -31,7 +31,7 @@ from ..db import (
     table_exists, get_pk_columns, get_sk_columns,
     check_column_uniqueness, count_rows,
 )
-from ..dbt_parser import ModelInfo, has_dbt_unique_key
+from ..dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
 from ..schema_inspector import classify_gold_schema
 from ..results import CheckResult, Severity
 
@@ -43,25 +43,41 @@ class FactPKResult:
     found: bool
     functional_pk: bool = False
     functional_pk_column: Optional[str] = None
-    dbt_unique_key: Optional[bool] = None   # None = not checked
+    dbt_unique_key: Optional[bool] = None    # None = model not found / not checked
+    silver_unique_key: Optional[bool] = None # None = no matching silver model found
+    silver_model: Optional[str] = None       # postgres_name of matched silver model
     postgres_constraint: bool = False
 
 
 def _resolve_candidate(
     conn, schema: str, table: str,
     models: Optional[dict], pipeline: str,
-) -> tuple[Optional[str], bool, Optional[bool], bool]:
+) -> tuple[Optional[str], bool, Optional[bool], Optional[bool], Optional[str], bool]:
     """
-    Returns (candidate_col, functional_pk, dbt_unique_key, postgres_constraint).
-    candidate_col is the column used for the functional PK check, or None.
+    Returns (candidate_col, functional_pk, dbt_unique_key, silver_unique_key,
+             silver_model_name, postgres_constraint).
+
+    dbt_unique_key:   True/False if the gold model was found; None if not found.
+    silver_unique_key: True/False if a matching silver model was found; None if not.
+    silver_model_name: postgres_name of the matched silver model, or None.
+    candidate_col:    column used for the functional PK check, or None.
     """
     pk_cols = get_pk_columns(conn, schema, table)
     postgres_constraint = bool(pk_cols)
 
-    # dbt check
+    # Gold dbt check
     dbt_uk: Optional[bool] = None
     if models is not None:
         dbt_uk = has_dbt_unique_key(models, pipeline, 'gold', table)
+
+    # Silver dbt check — consult when gold doesn't declare unique_key
+    silver_uk: Optional[bool] = None
+    silver_model_name: Optional[str] = None
+    if models is not None and dbt_uk is not True:
+        silver_info = find_silver_model_for_gold(models, pipeline, table)
+        if silver_info is not None:
+            silver_uk = silver_info.unique_key is not None
+            silver_model_name = silver_info.postgres_name
 
     # Candidate column for functional uniqueness check
     candidate: Optional[str] = None
@@ -74,6 +90,13 @@ def _resolve_candidate(
             candidate = info.unique_key
         elif info and isinstance(info.unique_key, list) and info.unique_key:
             candidate = info.unique_key[0]
+    if candidate is None and silver_uk and models is not None:
+        silver_info = find_silver_model_for_gold(models, pipeline, table)
+        if silver_info is not None:
+            if isinstance(silver_info.unique_key, str):
+                candidate = silver_info.unique_key
+            elif isinstance(silver_info.unique_key, list) and silver_info.unique_key:
+                candidate = silver_info.unique_key[0]
     if candidate is None:
         sk_cols = get_sk_columns(conn, schema, table)
         candidate = sk_cols[0] if sk_cols else None
@@ -91,7 +114,7 @@ def _resolve_candidate(
             )
             functional = bool(cur.fetchone()[0])
 
-    return candidate, functional, dbt_uk, postgres_constraint
+    return candidate, functional, dbt_uk, silver_uk, silver_model_name, postgres_constraint
 
 
 def _score(r: FactPKResult) -> tuple[Severity, int]:
@@ -99,8 +122,14 @@ def _score(r: FactPKResult) -> tuple[Severity, int]:
         return Severity.NONE, 0
     if not r.functional_pk:
         return Severity.MAX, -35
-    if r.dbt_unique_key is False:
+    # dbt enforcement: satisfied if gold OR silver model declares unique_key.
+    # Silver enforcement propagates downstream and is equally valid.
+    if r.dbt_unique_key is True or r.silver_unique_key is True:
+        pass  # dbt enforced — fall through to postgres constraint check
+    elif r.dbt_unique_key is False:
+        # Gold model found and lacks unique_key; silver doesn't rescue it.
         return Severity.SERIOUS, -25
+    # else: dbt_unique_key is None (gold model not found) → skip dbt band
     if not r.postgres_constraint:
         return Severity.MINOR, -1
     return Severity.NONE, 0
@@ -138,8 +167,8 @@ def run(
             continue
 
         table = clf.fact_table
-        candidate, functional, dbt_uk, pg_constraint = _resolve_candidate(
-            conn, schema, table, models, pipeline
+        candidate, functional, dbt_uk, silver_uk, silver_model_name, pg_constraint = (
+            _resolve_candidate(conn, schema, table, models, pipeline)
         )
         results.append(FactPKResult(
             schema=schema,
@@ -148,6 +177,8 @@ def run(
             functional_pk=functional,
             functional_pk_column=candidate,
             dbt_unique_key=dbt_uk,
+            silver_unique_key=silver_uk,
+            silver_model=silver_model_name,
             postgres_constraint=pg_constraint,
         ))
 
@@ -173,7 +204,9 @@ def run(
                     "functional_pk": r.functional_pk,
                     "functional_pk_column": r.functional_pk_column,
                     "dbt_unique_key": r.dbt_unique_key,
-                    "dbt_check_skipped": r.dbt_unique_key is None,
+                    "silver_unique_key": r.silver_unique_key,
+                    "silver_model": r.silver_model,
+                    "dbt_check_skipped": r.dbt_unique_key is None and r.silver_unique_key is None,
                     "postgres_constraint": r.postgres_constraint,
                 }
                 for r in results

@@ -22,7 +22,7 @@ from typing import Optional
 
 from ..config import EvalConfig
 from ..db import get_pk_columns, get_sk_columns, column_exists
-from ..dbt_parser import find_model, ModelInfo
+from ..dbt_parser import find_model, find_silver_model_for_gold, ModelInfo
 from ..schema_inspector import classify_gold_schema
 from ..results import CheckResult, Severity
 
@@ -79,11 +79,20 @@ def _resolve_fact_own_pk(
     if pg_pk:
         return pg_pk
 
-    # 2. dbt unique_key
+    # 2. dbt unique_key — gold model first, silver fallback
     if models is not None:
         info: Optional[ModelInfo] = find_model(models, pipeline_char, 'gold', fact_table)
         if info is not None and info.unique_key is not None:
             uk = info.unique_key
+            if isinstance(uk, str):
+                return {uk}
+            if isinstance(uk, list) and len(uk) == 1:
+                return {uk[0]}
+
+        # Silver fallback: unique_key declared on silver propagates to gold.
+        silver_info = find_silver_model_for_gold(models, pipeline_char, fact_table)
+        if silver_info is not None and silver_info.unique_key is not None:
+            uk = silver_info.unique_key
             if isinstance(uk, str):
                 return {uk}
             if isinstance(uk, list) and len(uk) == 1:

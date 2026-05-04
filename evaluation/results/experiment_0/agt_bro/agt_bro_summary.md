@@ -1,6 +1,6 @@
 # Evaluation Summary — agt_bro
 
-**Experiment:** experiment_0 &nbsp; **Timestamp:** 2026-05-04T02:00:17Z &nbsp; **Score:** 445/500 &nbsp; (Total Penalty: -55)
+**Experiment:** experiment_0 &nbsp; **Timestamp:** 2026-05-04T02:53:15Z &nbsp; **Score:** 499/500 &nbsp; (Total Penalty: -1)
 
 ## Score Summary
 
@@ -8,67 +8,27 @@
 |----|---------|-----------|----------|---------|
 | 1 | Factual Integrity | Fact grain incorrect | SIGNAL | 0 |
 | 2 | Factual Integrity | Duplicate fact rows | PASS | 0 |
-| 3 | Factual Integrity | Fact PK issue | SERIOUS | -25 |
+| 3 | Factual Integrity | Fact PK issue | MINOR | -1 |
 | 4 | Dimensional Integrity | Dimension grain incorrect | PASS | 0 |
 | 5 | Dimensional Integrity | Duplicate dimension rows | PASS | 0 |
-| 6 | Dimensional Integrity | Missing dimension PK | MINOR | -20 |
+| 6 | Dimensional Integrity | Missing dimension PK | PASS | 0 |
 | 7 | Relational Integrity | Missing FK (blocking joins) | PASS | 0 |
 | 8 | Relational Integrity | Missing interdimensional FK | PASS | 0 |
-| 9 | Extensibility | Missing additional keys | MODERATE | -10 |
+| 9 | Extensibility | Missing additional keys | PASS | 0 |
 | 30 | Operational | Naming issues | SIGNAL | 0 |
 | 31 | Operational | Poor ingestion design | PASS | 0 |
 | 31 | Operational | Poorly organized warehouse | PASS | 0 |
 
 ## Failures
 
-### [ID 3] Fact PK issue — SERIOUS (-25)
+### [ID 3] Fact PK issue — MINOR (-1)
 
-> *No PK enforcement at dbt level*
+> *No hard postgres constraint*
 
 | Schema | Table | Functional PK | dbt unique\_key | Postgres Constraint |
 |--------|-------|--------------|----------------|-------------------|
 | agt_bro_d_gold | sales | ✓ (sales_sk) | ✗ | ✗ |
 | agt_bro_n_gold | sales | ✓ (sales_sk) | ✓ | ✗ |
-
----
-
-### [ID 6] Missing dimension PK — MINOR (-20)
-
-> *At least one dimensions table doesn't have PK enforcement*
-
-**agt_bro_d_gold**
-
-| Table | Functional PK | dbt unique\_key | Postgres Constraint |
-|-------|--------------|----------------|-------------------|
-| campaigns | ✓ (campaign_sk) | ✗ | ✗ |
-| customers | ✓ (customer_sk) | ✗ | ✗ |
-| dates | ✓ (date_sk) | ✗ | ✗ |
-| products | ✓ (product_sk) | ✗ | ✗ |
-| salespersons | ✓ (salesperson_sk) | ✗ | ✗ |
-| stores | ✓ (store_sk) | ✗ | ✗ |
-
-**agt_bro_n_gold**
-
-| Table | Functional PK | dbt unique\_key | Postgres Constraint |
-|-------|--------------|----------------|-------------------|
-| campaigns | ✓ (campaign_sk) | ✓ | ✗ |
-| customers | ✓ (customer_sk) | ✓ | ✗ |
-| dates | ✓ (date_sk) | ✓ | ✗ |
-| products | ✓ (product_sk) | ✓ | ✗ |
-| salespersons | ✓ (salesperson_sk) | ✓ | ✗ |
-| stores | ✓ (store_sk) | ✓ | ✗ |
-
----
-
-### [ID 9] Missing additional keys — MODERATE (-10)
-
-> *More than one additional key missing from star schema*
-
-| Entity | ID Column | Gold Tables Missing ID |
-|--------|----------|-----------------------|
-| sales | sales_id | salespersons, salespersons |
-
-*ID present in all gold tables: customers (`customer_id`), products (`product_id`), stores (`store_id`), salespersons (`salesperson_id`), campaigns (`campaign_id`).*
 
 ## Signals for Human Review
 
@@ -132,8 +92,10 @@
 - [ID 2] Duplicate fact rows
 - [ID 4] Dimension grain incorrect
 - [ID 5] Duplicate dimension rows
+- [ID 6] Missing dimension PK
 - [ID 7] Missing FK (blocking joins)
 - [ID 8] Missing interdimensional FK
+- [ID 9] Missing additional keys
 - [ID 31] Poor ingestion design
 - [ID 31] Poorly organized warehouse
 

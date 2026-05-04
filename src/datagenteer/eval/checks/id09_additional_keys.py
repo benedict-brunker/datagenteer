@@ -168,9 +168,12 @@ def run(
         star_tables = ([clf.fact_table] if clf.fact_table else []) + clf.dim_tables
 
         for entity, id_col in ENTITY_ID_COLUMNS.items():
-            relevant = [t for t in star_tables if entity in t.lower()]
-            if not relevant and entity == "sales" and clf.fact_table:
-                relevant = [clf.fact_table]
+            if entity == "sales":
+                # Use the auto-discovered fact table directly; substring matching
+                # would incorrectly pick up dimension tables like 'salespersons'.
+                relevant = [clf.fact_table] if clf.fact_table else []
+            else:
+                relevant = [t for t in star_tables if entity in t.lower()]
 
             gold_missing = [t for t in relevant if not column_exists(conn, gold_schema, t, id_col)]
 

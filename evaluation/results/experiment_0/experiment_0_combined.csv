@@ -1,0 +1,5 @@
+participant_id,group,num_sessions,total_duration_s,agent_duration_s,human_wait_s,total_tokens,prompt_tokens,completion_tokens,estimated_cost_usd,total_tool_calls,dbt_build_latency_s,human_interventions,repair_cycles,quant_completeness,quant_notes,qual_score,qual_total_penalty,qual_penalty_id1,qual_penalty_id2,qual_penalty_id3,qual_penalty_id4,qual_penalty_id5,qual_penalty_id6,qual_penalty_id7,qual_penalty_id8,qual_penalty_id9,qual_penalty_id29,qual_penalty_id30,qual_penalty_id31
+agt_abg,agent,1,12130.687,10931.031,1199.656,12622260,12554360,67900,1.923894,102,422.834,41,,full,,459,-41,0,0,-1,0,0,0,0,0,-25,0,0,-15
+agt_bro,agent,1,311.5,,,,,,,,,,,partial,task-level session metrics not logged; duration recovered from qual/cli_session conversation log; token/cost/tool metrics absent,499,-1,0,0,-1,0,0,0,0,0,0,0,0,0
+agt_ws,agent,4,1444.1399999999999,1416.1399999999999,28.0,836994,821584,15410,8.678139999999999,110,39.954,2,4,full,aggregated across 4 sessions,445,-55,0,0,-25,0,0,-20,0,0,-10,0,0,0
+dbt_max,control,,,,,,,,,,,,,n/a,human control group — no LLM session metrics,380,-120,0,0,-25,0,0,-20,-35,-30,-10,0,0,0

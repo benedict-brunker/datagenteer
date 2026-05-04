@@ -1,3 +1,9 @@
+"""
+#results.py 
+
+Defines the basic CheckResult class and Severity enumeration 
+"""
+
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any

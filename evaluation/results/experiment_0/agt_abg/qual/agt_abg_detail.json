@@ -1,23 +1,23 @@
 {
   "experiment": "experiment_0",
   "schema_prefix": "agt_abg",
-  "timestamp": "2026-05-03T06:08:42Z",
+  "timestamp": "2026-05-04T04:50:03Z",
   "checks": [
     {
       "failure_id": 31,
       "criterion": "Poor ingestion design",
       "detail": {
         "total_source_rows": 2103126,
-        "total_ingested_rows": 0,
-        "not_ingested_pct": 100.0,
+        "total_ingested_rows": 1000000,
+        "not_ingested_pct": 52.45,
         "tables": [
           {
             "source": "bronze_denormalized.raw_sales",
             "target": "agt_abg_d_bronze.sales_denormalized",
-            "target_exists": false,
+            "target_exists": true,
             "source_rows": 1000000,
-            "ingested_rows": 0,
-            "not_ingested_pct": 100.0
+            "ingested_rows": 1000000,
+            "not_ingested_pct": 0.0
           },
           {
             "source": "bronze_normalized.raw_sales",
@@ -128,6 +128,8 @@
             "functional_pk": true,
             "functional_pk_column": "sales_sk",
             "dbt_unique_key": true,
+            "silver_unique_key": null,
+            "silver_model": null,
             "dbt_check_skipped": false,
             "postgres_constraint": false
           },
@@ -138,6 +140,8 @@
             "functional_pk": false,
             "functional_pk_column": null,
             "dbt_unique_key": null,
+            "silver_unique_key": null,
+            "silver_model": null,
             "dbt_check_skipped": true,
             "postgres_constraint": false
           }
@@ -295,6 +299,8 @@
                 "functional_pk": true,
                 "functional_pk_column": "campaign_sk",
                 "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
                 "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
@@ -303,6 +309,8 @@
                 "functional_pk": true,
                 "functional_pk_column": "customer_sk",
                 "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
                 "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
@@ -311,6 +319,8 @@
                 "functional_pk": true,
                 "functional_pk_column": "date_sk",
                 "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
                 "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
@@ -319,6 +329,8 @@
                 "functional_pk": true,
                 "functional_pk_column": "product_sk",
                 "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
                 "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
@@ -327,6 +339,8 @@
                 "functional_pk": true,
                 "functional_pk_column": "salesperson_sk",
                 "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
                 "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
@@ -335,6 +349,8 @@
                 "functional_pk": true,
                 "functional_pk_column": "store_sk",
                 "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
                 "dbt_check_skipped": false,
                 "postgres_constraint": false
               }
@@ -496,19 +512,22 @@
       "failure_id": 9,
       "criterion": "Missing additional keys",
       "detail": {
+        "bronze_available": true,
         "bronze_id_presence": {
           "customers": false,
           "products": false,
           "stores": false,
           "salespersons": false,
           "campaigns": false,
-          "sales": false
+          "sales": true
         },
         "gold_checks": [
           {
             "entity": "customers",
             "id_column": "customer_id",
             "bronze_has_id": false,
+            "bronze_available": true,
+            "silver_has_id": null,
             "gold_tables_checked": [
               "dim_customers_gold"
             ],
@@ -518,6 +537,8 @@
             "entity": "products",
             "id_column": "product_id",
             "bronze_has_id": false,
+            "bronze_available": true,
+            "silver_has_id": null,
             "gold_tables_checked": [
               "dim_products_gold"
             ],
@@ -527,6 +548,8 @@
             "entity": "stores",
             "id_column": "store_id",
             "bronze_has_id": false,
+            "bronze_available": true,
+            "silver_has_id": null,
             "gold_tables_checked": [
               "dim_stores_gold"
             ],
@@ -536,6 +559,8 @@
             "entity": "salespersons",
             "id_column": "salesperson_id",
             "bronze_has_id": false,
+            "bronze_available": true,
+            "silver_has_id": null,
             "gold_tables_checked": [
               "dim_salespersons_gold"
             ],
@@ -545,6 +570,8 @@
             "entity": "campaigns",
             "id_column": "campaign_id",
             "bronze_has_id": false,
+            "bronze_available": true,
+            "silver_has_id": null,
             "gold_tables_checked": [
               "dim_campaigns_gold"
             ],
@@ -553,14 +580,13 @@
           {
             "entity": "sales",
             "id_column": "sales_id",
-            "bronze_has_id": false,
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
             "gold_tables_checked": [
-              "f_sales",
-              "dim_salespersons_gold"
+              "f_sales"
             ],
-            "gold_tables_missing_id": [
-              "dim_salespersons_gold"
-            ]
+            "gold_tables_missing_id": []
           }
         ]
       }
@@ -790,8 +816,8 @@
     {
       "schema": "agt_abg_d_gold",
       "view": "q1_d",
-      "planning_ms": 0.138,
-      "execution_ms": 2547.625,
+      "planning_ms": 0.103,
+      "execution_ms": 1755.735,
       "top_node": "Aggregate",
       "error": null,
       "pipeline": "d_gold"
@@ -799,8 +825,8 @@
     {
       "schema": "agt_abg_d_gold",
       "view": "q2_d",
-      "planning_ms": 0.477,
-      "execution_ms": 11470.037,
+      "planning_ms": 0.453,
+      "execution_ms": 11643.685,
       "top_node": "Merge Join",
       "error": null,
       "pipeline": "d_gold"
@@ -808,8 +834,8 @@
     {
       "schema": "agt_abg_d_gold",
       "view": "q3_d",
-      "planning_ms": 0.3,
-      "execution_ms": 2457.225,
+      "planning_ms": 0.373,
+      "execution_ms": 2133.49,
       "top_node": "Sort",
       "error": null,
       "pipeline": "d_gold"
@@ -817,8 +843,8 @@
     {
       "schema": "agt_abg_d_gold",
       "view": "q4_d",
-      "planning_ms": 0.452,
-      "execution_ms": 8632.567,
+      "planning_ms": 0.473,
+      "execution_ms": 8671.77,
       "top_node": "Sort",
       "error": null,
       "pipeline": "d_gold"
@@ -826,8 +852,8 @@
     {
       "schema": "agt_abg_d_gold",
       "view": "q5_d",
-      "planning_ms": 0.222,
-      "execution_ms": 5941.538,
+      "planning_ms": 0.232,
+      "execution_ms": 5511.107,
       "top_node": "Sort",
       "error": null,
       "pipeline": "d_gold"
@@ -835,8 +861,8 @@
     {
       "schema": "agt_abg_d_gold",
       "view": "q6_d",
-      "planning_ms": 0.229,
-      "execution_ms": 769.856,
+      "planning_ms": 0.232,
+      "execution_ms": 757.742,
       "top_node": "Sort",
       "error": null,
       "pipeline": "d_gold"
@@ -844,8 +870,8 @@
     {
       "schema": "agt_abg_d_gold",
       "view": "q7_d",
-      "planning_ms": 0.366,
-      "execution_ms": 6625.91,
+      "planning_ms": 0.449,
+      "execution_ms": 6754.009,
       "top_node": "Sort",
       "error": null,
       "pipeline": "d_gold"

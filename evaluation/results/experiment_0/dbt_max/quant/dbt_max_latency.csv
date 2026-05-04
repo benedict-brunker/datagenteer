@@ -1,0 +1,4 @@
+experiment,schema_prefix,timestamp,pipeline,schema,view,planning_ms,execution_ms,top_node,error
+experiment_0,dbt_max,2026-05-02T09:35:16Z,d_gold,dbt_max_d_gold,monthly_sales,0.17,10953.013,Subquery Scan,
+experiment_0,dbt_max,2026-05-02T09:35:16Z,n_gold,dbt_max_n_gold,monthly_sales,0.318,3602.0,Subquery Scan,
+experiment_0,dbt_max,2026-05-02T09:35:16Z,n_gold,dbt_max_n_gold,top_spenders,0.621,3968.483,Sort,

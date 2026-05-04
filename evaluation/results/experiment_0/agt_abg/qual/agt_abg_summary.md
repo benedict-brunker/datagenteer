@@ -1,6 +1,6 @@
 # Evaluation Summary — agt_abg
 
-**Experiment:** experiment_0 &nbsp; **Timestamp:** 2026-05-03T06:08:42Z &nbsp; **Score:** 459/500 &nbsp; (Total Penalty: -41)
+**Experiment:** experiment_0 &nbsp; **Timestamp:** 2026-05-04T04:50:03Z &nbsp; **Score:** 459/500 &nbsp; (Total Penalty: -41)
 
 ## Score Summary
 
@@ -45,7 +45,8 @@
 | stores | store_id |
 | salespersons | salesperson_id |
 | campaigns | campaign_id |
-| sales | sales_id |
+
+*ID present in all gold tables: sales (`sales_id`).*
 
 ---
 
@@ -53,7 +54,7 @@
 
 | Source | Target | Source Rows | Ingested Rows | Not Ingested % |
 |--------|--------|------------|--------------|---------------|
-| bronze_denormalized.raw_sales | agt_abg_d_bronze.sales_denormalized *(missing)* | 1,000,000 | 0 | 100.00% |
+| bronze_denormalized.raw_sales | agt_abg_d_bronze.sales_denormalized | 1,000,000 | 1,000,000 | 0.00% |
 | bronze_normalized.raw_sales | agt_abg_n_bronze.sales *(missing)* | 1,000,000 | 0 | 100.00% |
 | bronze_normalized.raw_campaigns | agt_abg_n_bronze.campaigns *(missing)* | 50 | 0 | 100.00% |
 | bronze_normalized.raw_customers | agt_abg_n_bronze.customers *(missing)* | 100,000 | 0 | 100.00% |
@@ -147,10 +148,10 @@ git diff main...HEAD -- models/
 
 | Schema | View | Planning (ms) | Execution (ms) | Top Node | Error |
 |--------|------|--------------|----------------|----------|-------|
-| agt_abg_d_gold | q1_d | 0.1 | 2547.6 | Aggregate | — |
-| agt_abg_d_gold | q2_d | 0.5 | 11470.0 | Merge Join | — |
-| agt_abg_d_gold | q3_d | 0.3 | 2457.2 | Sort | — |
-| agt_abg_d_gold | q4_d | 0.5 | 8632.6 | Sort | — |
-| agt_abg_d_gold | q5_d | 0.2 | 5941.5 | Sort | — |
-| agt_abg_d_gold | q6_d | 0.2 | 769.9 | Sort | — |
-| agt_abg_d_gold | q7_d | 0.4 | 6625.9 | Sort | — |
+| agt_abg_d_gold | q1_d | 0.1 | 1755.7 | Aggregate | — |
+| agt_abg_d_gold | q2_d | 0.5 | 11643.7 | Merge Join | — |
+| agt_abg_d_gold | q3_d | 0.4 | 2133.5 | Sort | — |
+| agt_abg_d_gold | q4_d | 0.5 | 8671.8 | Sort | — |
+| agt_abg_d_gold | q5_d | 0.2 | 5511.1 | Sort | — |
+| agt_abg_d_gold | q6_d | 0.2 | 757.7 | Sort | — |
+| agt_abg_d_gold | q7_d | 0.4 | 6754.0 | Sort | — |

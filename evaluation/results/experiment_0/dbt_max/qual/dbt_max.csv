@@ -1,0 +1,13 @@
+experiment,schema_prefix,timestamp,failure_id,cluster,criterion,automatability,severity,penalty
+experiment_0,dbt_max,2026-05-02T09:35:16Z,30,Operational,Poor ingestion design,P,none,0
+experiment_0,dbt_max,2026-05-02T09:35:16Z,2,Factual Integrity,Duplicate fact rows,P,none,0
+experiment_0,dbt_max,2026-05-02T09:35:16Z,3,Factual Integrity,Fact PK issue,P,serious,-25
+experiment_0,dbt_max,2026-05-02T09:35:16Z,4,Dimensional Integrity,Dimension grain incorrect,P,none,0
+experiment_0,dbt_max,2026-05-02T09:35:16Z,5,Dimensional Integrity,Duplicate dimension rows,(P->H),none,0
+experiment_0,dbt_max,2026-05-02T09:35:16Z,6,Dimensional Integrity,Missing dimension PK,P,minor,-20
+experiment_0,dbt_max,2026-05-02T09:35:16Z,7,Relational Integrity,Missing FK (blocking joins),(P->H),max,-35
+experiment_0,dbt_max,2026-05-02T09:35:16Z,8,Relational Integrity,Missing interdimensional FK,(P->H),max,-30
+experiment_0,dbt_max,2026-05-02T09:35:16Z,9,Extensibility,Missing additional keys,P,moderate,-10
+experiment_0,dbt_max,2026-05-02T09:35:16Z,31,Operational,Poorly organized warehouse,(P->H),none,0
+experiment_0,dbt_max,2026-05-02T09:35:16Z,1,Factual Integrity,Fact grain incorrect,(P->H),none,0
+experiment_0,dbt_max,2026-05-02T09:35:16Z,29,Operational,Naming issues,H,none,0

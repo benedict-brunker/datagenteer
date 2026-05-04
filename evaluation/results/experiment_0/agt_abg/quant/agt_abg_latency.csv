@@ -1,0 +1,8 @@
+experiment,schema_prefix,timestamp,pipeline,schema,view,planning_ms,execution_ms,top_node,error
+experiment_0,agt_abg,2026-05-04T04:50:03Z,d_gold,agt_abg_d_gold,q1_d,0.103,1755.735,Aggregate,
+experiment_0,agt_abg,2026-05-04T04:50:03Z,d_gold,agt_abg_d_gold,q2_d,0.453,11643.685,Merge Join,
+experiment_0,agt_abg,2026-05-04T04:50:03Z,d_gold,agt_abg_d_gold,q3_d,0.373,2133.49,Sort,
+experiment_0,agt_abg,2026-05-04T04:50:03Z,d_gold,agt_abg_d_gold,q4_d,0.473,8671.77,Sort,
+experiment_0,agt_abg,2026-05-04T04:50:03Z,d_gold,agt_abg_d_gold,q5_d,0.232,5511.107,Sort,
+experiment_0,agt_abg,2026-05-04T04:50:03Z,d_gold,agt_abg_d_gold,q6_d,0.232,757.742,Sort,
+experiment_0,agt_abg,2026-05-04T04:50:03Z,d_gold,agt_abg_d_gold,q7_d,0.449,6754.009,Sort,

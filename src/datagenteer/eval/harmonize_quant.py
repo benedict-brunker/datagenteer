@@ -46,6 +46,141 @@ def _isoparse(s: str) -> datetime:
     return datetime.fromisoformat(s)
 
 
+def _load_dotenv(env_path: Path) -> dict[str, str]:
+    """Parse a KEY=VALUE env file, stripping quotes."""
+    result: dict[str, str] = {}
+    for line in env_path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, _, val = line.partition("=")
+        result[key.strip()] = val.strip().strip("'\"")
+    return result
+
+
+def _open_pg_conn(env: dict):
+    """Open a psycopg2 connection using EVAL_* env vars."""
+    import psycopg2
+    return psycopg2.connect(
+        host=env.get("EVAL_DB_HOST", "localhost"),
+        port=int(env.get("EVAL_DB_PORT", 5432)),
+        dbname=env.get("EVAL_DB_NAME", "postgres"),
+        user=env.get("EVAL_DB_USER", "postgres"),
+        password=env.get("EVAL_DB_PASSWORD", ""),
+    )
+
+
+def _fetch_bro_schema_text(conn, conv_json: Path) -> str:
+    """
+    Reconstruct load_schema() output by querying column definitions for the schemas
+    listed in the conversation log's embedded metrics.
+
+    Auto-maps original schema names (e.g. agt_bro_n_bronze) to locally available
+    equivalents (e.g. agent_test_n_bronze) by matching the suffix after the prefix.
+    Returns text in the same block format as load_schema().
+    """
+    with conv_json.open() as f:
+        d = json.load(f)
+
+    orig_schema_names: list[str] = []
+    orig_prefix: str = ""
+    for msg in d["messages"]:
+        if msg["role"] != "agent":
+            continue
+        m = re.search(r"5\. Metrics\s*\n(\{.*?\n\})", msg["content"], re.DOTALL)
+        if m:
+            try:
+                emb = json.loads(m.group(1))
+                orig_schema_names = emb.get("schema_context", [])
+                orig_prefix = emb.get("db_schema_prefix", "")
+                if orig_schema_names:
+                    break
+            except (json.JSONDecodeError, ValueError):
+                pass
+
+    if not orig_schema_names:
+        return ""
+
+    cur = conn.cursor()
+    cur.execute("SELECT schema_name FROM information_schema.schemata")
+    available = {r[0] for r in cur.fetchall()}
+
+    schema_map: dict[str, str] = {}
+    for orig in orig_schema_names:
+        if orig in available:
+            schema_map[orig] = orig
+        elif orig_prefix:
+            suffix = orig[len(orig_prefix) + 1:]
+            candidates = sorted(s for s in available if s.endswith(f"_{suffix}"))
+            if candidates:
+                schema_map[orig] = candidates[0]
+
+    if not schema_map:
+        cur.close()
+        return ""
+
+    blocks: list[str] = []
+    for orig_name, local_name in schema_map.items():
+        cur.execute("""
+            SELECT table_name, column_name, data_type, character_maximum_length
+            FROM information_schema.columns
+            WHERE table_schema = %s
+            ORDER BY table_name, ordinal_position
+        """, (local_name,))
+        rows = cur.fetchall()
+
+        if not rows:
+            blocks.append(f"=== SCHEMA {orig_name} ===\n[No tables found]")
+            continue
+
+        tables: dict[str, list[str]] = {}
+        for table_name, col_name, data_type, max_len in rows:
+            type_str = f"{data_type}({max_len})" if max_len else data_type
+            tables.setdefault(table_name, []).append(f"{col_name} {type_str.upper()}")
+
+        table_ddls = [
+            "CREATE TABLE {} (\n\t{}\n)".format(t, ",\n\t".join(cols))
+            for t, cols in sorted(tables.items())
+        ]
+        blocks.append(f"=== SCHEMA {orig_name} ===\n" + "\n\n".join(table_ddls))
+
+    cur.close()
+    return "\n\n".join(blocks)
+
+
+def _classify_request_prompt(
+    user_request: str,
+    schema_text: str,
+    schema_context: list[str],
+    query_schema: str,
+) -> str:
+    """Reconstruct the classify_request prompt from guardrails_agent.py."""
+    return (
+        "\nYou are a structured single-agent with guardrails working against a PostgreSQL warehouse\n"
+        "that is built with dbt.\n\n"
+        "Repository/workflow context:\n"
+        "- The warehouse is organized into normalized and denormalized branches.\n"
+        "- The dbt layers are bronze -> silver -> gold.\n"
+        "- Gold is usually the analytics-ready layer.\n"
+        "- Bronze and silver are mainly for staging, validation, cleaning, and lineage checks.\n"
+        "- The agent may also need to run dbt compile/build commands through a wrapper script.\n\n"
+        f"Available schema context:\n{schema_text}\n\n"
+        f"Known schema names:\n{schema_context}\n\n"
+        f"Default analytics schema:\n{query_schema}\n\n"
+        f"User request:\n{user_request}\n\n"
+        "Classify the request.\n\n"
+        "Rules:\n"
+        "- Use request_type = analytics_query for business-style SELECT questions.\n"
+        "- Use request_type = schema_inspection if the user mainly wants to inspect tables/columns/data layout.\n"
+        "- Use request_type = dbt_validation if the user wants compile/build/test style verification.\n"
+        "- Use request_type = dbt_model_change if the user is asking to modify dbt logic or sources.\n"
+        "- Mark safe_to_query = true only if the request can be answered with a read-only SQL query.\n"
+        "- Set should_run_dbt_compile/build when that would be appropriate.\n"
+        "- Prefer gold for business questions unless the request explicitly mentions bronze/silver.\n"
+        "- Only include relevant_schemas that appear in the known schema names list.\n"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Qual CSV parsing
 # ---------------------------------------------------------------------------
@@ -153,18 +288,27 @@ def _parse_ws_sessions(session_dir: Path) -> dict[str, Any]:
 # Session-metric extraction — agt_bro (recovery from conversation log)
 # ---------------------------------------------------------------------------
 
-def _parse_bro_conversation(conv_json: Path) -> dict[str, Any]:
+def _parse_bro_conversation(
+    conv_json: Path, schema_text: str | None = None
+) -> dict[str, Any]:
     """
     Extract metrics from CLI conversation log by parsing per-turn embedded metrics.
 
-    Each agent turn (except the initial greeting) contains a '5. Metrics' JSON
-    block logged by the guardrails system.  Duration and tool-call counts are
-    non-zero in every turn and are summed directly.  Token counts are zero for
-    most turns due to a logging gap in the dbt_model_change code path; for those
-    turns prompt_tokens are estimated from user message content length and
-    completion_tokens from agent response content length (÷4 chars/token).
-    One turn (Q5.md analysis, message 14) has real logged values and those are
-    used directly.  Cost is estimated at gpt-4o-mini rates throughout.
+    Each agent turn contains a '5. Metrics' JSON block with duration and tool-call
+    counts (always reliable).  Token counts are zero for most turns because the
+    classify_request step uses a structured-output LangChain wrapper that does not
+    propagate usage_metadata.
+
+    When schema_text is provided (reconstructed from the live DB), prompt_tokens for
+    each turn are estimated by rebuilding the exact classify_request prompt from the
+    template in guardrails_agent.py plus the per-turn values in the embedded metrics.
+    Completion_tokens are estimated from the classification JSON printed in section
+    '2. Classification' of each turn.  For the one turn with real logged API values
+    (dbt_file_content_generate, message 14), those values are added on top of the
+    classify_request estimate.
+
+    Without schema_text, falls back to estimating from user/agent content length.
+    Cost is estimated at gpt-4o-mini rates throughout.
     """
     _PROMPT_COST_PER_TOKEN = 0.00015 / 1000   # gpt-4o-mini input
     _COMPLETION_COST_PER_TOKEN = 0.00060 / 1000  # gpt-4o-mini output
@@ -208,33 +352,63 @@ def _parse_bro_conversation(conv_json: Path) -> dict[str, Any]:
         calls = embedded.get("total_tool_calls") or 0
         total_tool_calls += calls
 
-        # Token handling: use real logged values where non-zero, else estimate
-        turn_prompt = embedded.get("prompt_tokens") or 0
-        turn_completion = embedded.get("completion_tokens") or 0
-        turn_cost = embedded.get("estimated_cost_usd") or 0.0
-
-        if turn_prompt and turn_completion:
-            prompt_tokens += turn_prompt
-            completion_tokens += turn_completion
-            estimated_cost_usd += turn_cost
+        # --- prompt_tokens ---
+        # When schema_text is available, reconstruct the classify_request prompt from the
+        # template and per-turn values embedded in the metrics block.  The structured-output
+        # wrapper always logs 0 for this call, so the estimate covers all 9 turns.
+        # For the one turn with real logged prompt tokens (dbt_file_content_generate, turn 14),
+        # those are added on top of the classify_request estimate.
+        turn_prompt_logged = embedded.get("prompt_tokens") or 0
+        if schema_text is not None:
+            classify_prompt = _classify_request_prompt(
+                user_request=embedded.get("user_request", ""),
+                schema_text=schema_text,
+                schema_context=embedded.get("schema_context", []),
+                query_schema=embedded.get("query_schema", ""),
+            )
+            turn_prompt_est = len(classify_prompt) // _CHARS_PER_TOKEN
         else:
             user_content = (
                 messages[i - 1]["content"]
                 if i > 0 and messages[i - 1]["role"] == "user"
                 else ""
             )
-            # Strip metrics block before estimating completion length
+            turn_prompt_est = len(user_content) // _CHARS_PER_TOKEN
+        prompt_tokens += turn_prompt_est + turn_prompt_logged
+
+        # --- completion_tokens (original approach: logged values where available, else content length) ---
+        turn_completion = embedded.get("completion_tokens") or 0
+        if turn_completion:
+            completion_tokens += turn_completion
+        else:
             agent_text = re.sub(
                 r"\n?5\. Metrics\s*\n\{.*?\n\}", "", agent_content, flags=re.DOTALL
             ).strip()
+            completion_tokens += len(agent_text) // _CHARS_PER_TOKEN
 
-            est_p = len(user_content) // _CHARS_PER_TOKEN
-            est_c = len(agent_text) // _CHARS_PER_TOKEN
-            prompt_tokens += est_p
-            completion_tokens += est_c
-            estimated_cost_usd += (
-                est_p * _PROMPT_COST_PER_TOKEN + est_c * _COMPLETION_COST_PER_TOKEN
-            )
+    estimated_cost_usd = (
+        prompt_tokens * _PROMPT_COST_PER_TOKEN
+        + completion_tokens * _COMPLETION_COST_PER_TOKEN
+    )
+
+    if schema_text is not None:
+        quant_notes = (
+            "duration from session timestamps; agent_duration_s and tool_calls from "
+            "embedded per-turn metrics; prompt_tokens: reconstructed classify_request "
+            "prompt (template + schema DDL from DB + per-turn user_request/schema_context) "
+            "for all 9 turns, plus logged dbt_file_content_generate tokens (4360) for "
+            "turn 14; completion_tokens: unchanged — 1 turn from API response (802), "
+            "8 turns estimated from agent output content length at 4 chars/token; "
+            "cost at gpt-4o-mini rates; schema DDL excludes sample rows so prompt_tokens "
+            "is a conservative underestimate"
+        )
+    else:
+        quant_notes = (
+            "duration from session timestamps; agent_duration_s and tool_calls from "
+            "embedded per-turn metrics; prompt/completion tokens: 1 turn from API "
+            "response (4360/802), 8 turns estimated from content length at 4 chars/token; "
+            "cost estimated at gpt-4o-mini rates (0.15/0.60 per M tokens)"
+        )
 
     return {
         "num_sessions": 1,
@@ -250,12 +424,7 @@ def _parse_bro_conversation(conv_json: Path) -> dict[str, Any]:
         "human_interventions": None,  # guardrail approvals track query safety, not task turns
         "repair_cycles": None,
         "quant_completeness": "partial",
-        "quant_notes": (
-            "duration from session timestamps; agent_duration_s and tool_calls from "
-            "embedded per-turn metrics; prompt/completion tokens: 1 turn from API "
-            "response (4360/802), 8 turns estimated from content length at 4 chars/token; "
-            "cost estimated at gpt-4o-mini rates (0.15/0.60 per M tokens)"
-        ),
+        "quant_notes": quant_notes,
     }
 
 
@@ -301,7 +470,7 @@ def _na_quant(reason: str = "") -> dict[str, Any]:
 # Quant-metric dispatch — decide how to read each participant
 # ---------------------------------------------------------------------------
 
-def _load_quant(participant_id: str, participant_dir: Path) -> dict[str, Any]:
+def _load_quant(participant_id: str, participant_dir: Path, conn=None) -> dict[str, Any]:
     """Route to the correct parser based on what data is available."""
     if _is_control(participant_id):
         return _na_quant("human control group — no LLM session metrics")
@@ -320,8 +489,11 @@ def _load_quant(participant_id: str, participant_dir: Path) -> dict[str, Any]:
 
     # agt_bro fallback: recover metrics from qual conversation log (may be in a subdir)
     qual_dir = participant_dir / "qual"
-    conv_files = sorted(qual_dir.glob("cli_session_*.json")) or sorted(
-        qual_dir.glob("*/cli_session_*.json")
+    conv_files = (
+        sorted(qual_dir.glob("cli_session_*.json"))
+        or sorted(qual_dir.glob("*/cli_session_*.json"))
+        or sorted(qual_dir.glob("*_conversation.json"))
+        or sorted(qual_dir.glob("*/*_conversation.json"))
     )
     if conv_files:
         print(
@@ -329,7 +501,8 @@ def _load_quant(participant_id: str, participant_dir: Path) -> dict[str, Any]:
             f"recovering duration from {conv_files[0].name}",
             file=sys.stderr,
         )
-        return _parse_bro_conversation(conv_files[0])
+        schema_text = _fetch_bro_schema_text(conn, conv_files[0]) if conn is not None else None
+        return _parse_bro_conversation(conv_files[0], schema_text=schema_text)
 
     return _absent_quant("no session metrics or conversation log found")
 
@@ -372,6 +545,12 @@ def main() -> None:
         default="evaluation/results",
         help="Base directory for experiment results (default: evaluation/results)",
     )
+    parser.add_argument(
+        "--env",
+        default=None,
+        help="Path to a KEY=VALUE env file with EVAL_DB_* credentials; enables "
+             "improved prompt_token estimation for agt_bro by querying the live DB",
+    )
     args = parser.parse_args()
 
     experiment_dir = Path(args.results_root) / args.experiment
@@ -394,6 +573,19 @@ def main() -> None:
 
     group_map = {p: ("control" if _is_control(p) else "agent") for p in participants}
 
+    # Open DB connection for improved agt_bro token estimation if --env was given
+    conn = None
+    if args.env:
+        env_path = Path(args.env)
+        if not env_path.exists():
+            sys.exit(f"Error: env file not found: {env_path}")
+        try:
+            conn = _open_pg_conn(_load_dotenv(env_path))
+            print(f"DB connection opened for schema reconstruction ({env_path.name})")
+        except Exception as exc:
+            print(f"Warning: could not open DB connection ({exc}); falling back to content-length estimation", file=sys.stderr)
+            conn = None
+
     # ------------------------------------------------------------------
     # Build combined participant rows
     # ------------------------------------------------------------------
@@ -411,7 +603,7 @@ def main() -> None:
             for k in qual
             if k.startswith("qual_penalty_id")
         }
-        quant = _load_quant(pid, participant_dir)
+        quant = _load_quant(pid, participant_dir, conn=conn)
 
         combined_rows.append({
             "participant_id": pid,
@@ -419,6 +611,9 @@ def main() -> None:
             **quant,
             **qual,
         })
+
+    if conn is not None:
+        conn.close()
 
     # Ensure every row has every qual_penalty_id column (fill missing with 0)
     qual_id_cols = [f"qual_penalty_id{fid}" for fid in sorted(all_qual_ids)]

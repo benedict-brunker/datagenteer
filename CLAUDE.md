@@ -175,7 +175,7 @@ Outputs written to `evaluation/results/<experiment>/`:
 |---|---|---|
 | `agt_abg` | Baseline agent session JSON | `quant/metrics_baseline_session_*.json` |
 | `agt_ws` | Multi-agent session JSONs (×4) | `quant/metrics/session_*.json` |
-| `agt_bro` | CLI conversation log (embedded metrics) | `qual/conversation/cli_session_*.json` |
+| `agt_bro` | CLI conversation log (embedded metrics) | `qual/*_conversation.json` |
 | `dbt_*` | N/A (human control) | — |
 
 Results are written to `evaluation/results/<experiment>/<schema_prefix>/`:
@@ -265,7 +265,7 @@ All three evaluation steps are complete for all four participants.
 |---|---|---|---|---|
 | `agt_abg` | agent (baseline) | 329 | full | 3.4 h, 12.6M tokens, $1.92 |
 | `agt_ws` | agent (multi-agent) | 319 | full | 4 sessions × 24 min total, $8.68 |
-| `agt_bro` | agent (harnessed) | 318 | partial | 5.2 min; tokens estimated from content length |
+| `agt_bro` | agent (harnessed) | 318 | partial | 5.2 min; prompt_tokens from reconstructed classify_request prompt; completion_tokens from agent output content length |
 | `dbt_max` | control (human) | 175 | n/a | no LLM metrics |
 
 Combined output: `evaluation/results/experiment_0/experiment_0_combined.csv`.

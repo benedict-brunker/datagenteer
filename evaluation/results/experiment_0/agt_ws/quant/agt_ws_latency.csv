@@ -1,0 +1,11 @@
+experiment,schema_prefix,timestamp,pipeline,schema,view,planning_ms,execution_ms,top_node,error
+experiment_0,agt_ws,2026-05-04T05:52:29Z,d_gold,agt_ws_d_gold,campaign_effectiveness,0.75,34453.56,Sort,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,d_gold,agt_ws_d_gold,location_demand,0.521,2586.741,Sort,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,d_gold,agt_ws_d_gold,monthly_sales,0.152,2030.278,Aggregate,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,d_gold,agt_ws_d_gold,products_to_stop,0.354,857.152,Sort,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,d_gold,agt_ws_d_gold,q3_d,0.471,4220.974,Sort,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,d_gold,agt_ws_d_gold,salesperson_performance,0.36,2642.489,Sort,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,d_gold,agt_ws_d_gold,top_spenders,0.909,10784.956,Sort,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,n_gold,agt_ws_n_gold,monthly_sales,0.354,3302.537,Subquery Scan,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,n_gold,agt_ws_n_gold,quarterly_store_performance,11.958,3201.044,Sort,
+experiment_0,agt_ws,2026-05-04T05:52:29Z,n_gold,agt_ws_n_gold,top_spenders,0.721,4902.031,Sort,

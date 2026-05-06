@@ -1,0 +1,1110 @@
+{
+  "experiment": "experiment_0",
+  "schema_prefix": "agt_bro",
+  "timestamp": "2026-05-04T02:53:15Z",
+  "checks": [
+    {
+      "failure_id": 31,
+      "criterion": "Poor ingestion design",
+      "detail": {
+        "total_source_rows": 2103126,
+        "total_ingested_rows": 2103126,
+        "not_ingested_pct": 0.0,
+        "tables": [
+          {
+            "source": "bronze_denormalized.raw_sales",
+            "target": "agt_bro_d_bronze.sales_denormalized",
+            "target_exists": true,
+            "source_rows": 1000000,
+            "ingested_rows": 1000000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_sales",
+            "target": "agt_bro_n_bronze.sales",
+            "target_exists": true,
+            "source_rows": 1000000,
+            "ingested_rows": 1000000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_campaigns",
+            "target": "agt_bro_n_bronze.campaigns",
+            "target_exists": true,
+            "source_rows": 50,
+            "ingested_rows": 50,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_customers",
+            "target": "agt_bro_n_bronze.customers",
+            "target_exists": true,
+            "source_rows": 100000,
+            "ingested_rows": 100000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_dates",
+            "target": "agt_bro_n_bronze.dates",
+            "target_exists": true,
+            "source_rows": 366,
+            "ingested_rows": 366,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_products",
+            "target": "agt_bro_n_bronze.products",
+            "target_exists": true,
+            "source_rows": 210,
+            "ingested_rows": 210,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_salespersons",
+            "target": "agt_bro_n_bronze.salespersons",
+            "target_exists": true,
+            "source_rows": 2000,
+            "ingested_rows": 2000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_stores",
+            "target": "agt_bro_n_bronze.stores",
+            "target_exists": true,
+            "source_rows": 500,
+            "ingested_rows": 500,
+            "not_ingested_pct": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 2,
+      "criterion": "Duplicate fact rows",
+      "detail": {
+        "worst_duplicate_pct": 0.0,
+        "fact_tables_found": 2,
+        "tables": [
+          {
+            "schema": "agt_bro_d_gold",
+            "table": "sales",
+            "found": true,
+            "auto_discovered": true,
+            "sk_count": 7,
+            "candidate_tie": false,
+            "total_rows": 0,
+            "duplicate_rows": 0,
+            "duplicate_pct": 0.0,
+            "pk_columns": [],
+            "pk_duplicate_rows": null,
+            "pk_duplicate_pct": null
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "table": "sales",
+            "found": true,
+            "auto_discovered": true,
+            "sk_count": 6,
+            "candidate_tie": false,
+            "total_rows": 900505,
+            "duplicate_rows": 0,
+            "duplicate_pct": 0.0,
+            "pk_columns": [],
+            "pk_duplicate_rows": null,
+            "pk_duplicate_pct": null
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 3,
+      "criterion": "Fact PK issue",
+      "detail": {
+        "tables": [
+          {
+            "schema": "agt_bro_d_gold",
+            "table": "sales",
+            "found": true,
+            "functional_pk": true,
+            "functional_pk_column": "sales_sk",
+            "dbt_unique_key": false,
+            "silver_unique_key": true,
+            "silver_model": "sales",
+            "dbt_check_skipped": false,
+            "postgres_constraint": false
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "table": "sales",
+            "found": true,
+            "functional_pk": true,
+            "functional_pk_column": "sales_sk",
+            "dbt_unique_key": true,
+            "silver_unique_key": null,
+            "silver_model": null,
+            "dbt_check_skipped": false,
+            "postgres_constraint": false
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 4,
+      "criterion": "Dimension grain incorrect",
+      "detail": {
+        "dim_tables_checked": 12,
+        "incorrect_grain_count": 0,
+        "schemas": [
+          {
+            "schema": "agt_bro_d_gold",
+            "warnings": [],
+            "dims": [
+              {
+                "table": "campaigns",
+                "grain_correct": true,
+                "grain_column": "campaign_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "customers",
+                "grain_correct": true,
+                "grain_column": "customer_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dates",
+                "grain_correct": true,
+                "grain_column": "date_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "products",
+                "grain_correct": true,
+                "grain_column": "product_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "salespersons",
+                "grain_correct": true,
+                "grain_column": "salesperson_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "stores",
+                "grain_correct": true,
+                "grain_column": "store_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              }
+            ]
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "warnings": [],
+            "dims": [
+              {
+                "table": "campaigns",
+                "grain_correct": true,
+                "grain_column": "campaign_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "customers",
+                "grain_correct": true,
+                "grain_column": "customer_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dates",
+                "grain_correct": true,
+                "grain_column": "date_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "products",
+                "grain_correct": true,
+                "grain_column": "product_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "salespersons",
+                "grain_correct": true,
+                "grain_column": "salesperson_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "stores",
+                "grain_correct": true,
+                "grain_column": "store_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 5,
+      "criterion": "Duplicate dimension rows",
+      "detail": {
+        "aggregate_duplicate_pct": 0.0,
+        "scd2_tables_excluded": 0,
+        "schemas": [
+          {
+            "schema": "agt_bro_d_gold",
+            "warnings": [],
+            "dims": [
+              {
+                "table": "campaigns",
+                "scd2_detected": false,
+                "total_rows": 50,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "customers",
+                "scd2_detected": false,
+                "total_rows": 100000,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dates",
+                "scd2_detected": false,
+                "total_rows": 366,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "products",
+                "scd2_detected": false,
+                "total_rows": 210,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "salespersons",
+                "scd2_detected": false,
+                "total_rows": 2000,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "stores",
+                "scd2_detected": false,
+                "total_rows": 500,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              }
+            ]
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "warnings": [],
+            "dims": [
+              {
+                "table": "campaigns",
+                "scd2_detected": false,
+                "total_rows": 50,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "customers",
+                "scd2_detected": false,
+                "total_rows": 90024,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dates",
+                "scd2_detected": false,
+                "total_rows": 366,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "products",
+                "scd2_detected": false,
+                "total_rows": 210,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "salespersons",
+                "scd2_detected": false,
+                "total_rows": 2000,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "stores",
+                "scd2_detected": false,
+                "total_rows": 500,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 6,
+      "criterion": "Missing dimension PK",
+      "detail": {
+        "dim_tables_checked": 12,
+        "schemas": [
+          {
+            "schema": "agt_bro_d_gold",
+            "warnings": [],
+            "dims": [
+              {
+                "table": "campaigns",
+                "functional_pk": true,
+                "functional_pk_column": "campaign_sk",
+                "dbt_unique_key": false,
+                "silver_unique_key": true,
+                "silver_model": "campaigns",
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "customers",
+                "functional_pk": true,
+                "functional_pk_column": "customer_sk",
+                "dbt_unique_key": false,
+                "silver_unique_key": true,
+                "silver_model": "customers",
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dates",
+                "functional_pk": true,
+                "functional_pk_column": "date_sk",
+                "dbt_unique_key": false,
+                "silver_unique_key": true,
+                "silver_model": "dates",
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "products",
+                "functional_pk": true,
+                "functional_pk_column": "product_sk",
+                "dbt_unique_key": false,
+                "silver_unique_key": true,
+                "silver_model": "products",
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "salespersons",
+                "functional_pk": true,
+                "functional_pk_column": "salesperson_sk",
+                "dbt_unique_key": false,
+                "silver_unique_key": true,
+                "silver_model": "salespersons",
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "stores",
+                "functional_pk": true,
+                "functional_pk_column": "store_sk",
+                "dbt_unique_key": false,
+                "silver_unique_key": true,
+                "silver_model": "stores",
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              }
+            ]
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "warnings": [],
+            "dims": [
+              {
+                "table": "campaigns",
+                "functional_pk": true,
+                "functional_pk_column": "campaign_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "customers",
+                "functional_pk": true,
+                "functional_pk_column": "customer_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dates",
+                "functional_pk": true,
+                "functional_pk_column": "date_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "products",
+                "functional_pk": true,
+                "functional_pk_column": "product_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "salespersons",
+                "functional_pk": true,
+                "functional_pk_column": "salesperson_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "stores",
+                "functional_pk": true,
+                "functional_pk_column": "store_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 7,
+      "criterion": "Missing FK (blocking joins)",
+      "detail": {
+        "blocked_joins_count": 0,
+        "schemas": [
+          {
+            "schema": "agt_bro_d_gold",
+            "fact_table": "sales",
+            "warnings": [],
+            "mode_a_joins": [
+              {
+                "fk_column": "customer_sk",
+                "dim_table": "customers",
+                "join_possible": true
+              },
+              {
+                "fk_column": "product_sk",
+                "dim_table": "products",
+                "join_possible": true
+              },
+              {
+                "fk_column": "store_sk",
+                "dim_table": "stores",
+                "join_possible": true
+              },
+              {
+                "fk_column": "salesperson_sk",
+                "dim_table": "salespersons",
+                "join_possible": true
+              },
+              {
+                "fk_column": "campaign_sk",
+                "dim_table": "campaigns",
+                "join_possible": true
+              },
+              {
+                "fk_column": "date_sk",
+                "dim_table": "dates",
+                "join_possible": true
+              }
+            ],
+            "mode_b_interdim_paths_informational": [
+              {
+                "path": "stores.store_manager_sk -> salespersons",
+                "source_table": "stores",
+                "target_table": "salespersons",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.start_date_sk -> dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.end_date_sk -> dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              }
+            ]
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "fact_table": "sales",
+            "warnings": [],
+            "mode_a_joins": [
+              {
+                "fk_column": "customer_sk",
+                "dim_table": "customers",
+                "join_possible": true
+              },
+              {
+                "fk_column": "product_sk",
+                "dim_table": "products",
+                "join_possible": true
+              },
+              {
+                "fk_column": "store_sk",
+                "dim_table": "stores",
+                "join_possible": true
+              },
+              {
+                "fk_column": "salesperson_sk",
+                "dim_table": "salespersons",
+                "join_possible": true
+              },
+              {
+                "fk_column": "campaign_sk",
+                "dim_table": "campaigns",
+                "join_possible": true
+              }
+            ],
+            "mode_b_interdim_paths_informational": [
+              {
+                "path": "stores.store_manager_sk -> salespersons",
+                "source_table": "stores",
+                "target_table": "salespersons",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.start_date_sk -> dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.end_date_sk -> dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 8,
+      "criterion": "Missing interdimensional FK",
+      "detail": {
+        "schemas": [
+          {
+            "schema": "agt_bro_d_gold",
+            "warnings": [],
+            "paths": [
+              {
+                "path": "stores.store_manager_sk \u2192 salespersons",
+                "source_entity": "stores",
+                "target_entity": "salespersons",
+                "source_table": "stores",
+                "target_table": "salespersons",
+                "intended_fk": "store_manager_sk",
+                "intended_fk_present": true,
+                "join_column": "store_manager_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.start_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "intended_fk": "start_date_sk",
+                "intended_fk_present": true,
+                "join_column": "start_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.end_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "intended_fk": "end_date_sk",
+                "intended_fk_present": true,
+                "join_column": "end_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              }
+            ]
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "warnings": [],
+            "paths": [
+              {
+                "path": "stores.store_manager_sk \u2192 salespersons",
+                "source_entity": "stores",
+                "target_entity": "salespersons",
+                "source_table": "stores",
+                "target_table": "salespersons",
+                "intended_fk": "store_manager_sk",
+                "intended_fk_present": true,
+                "join_column": "store_manager_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.start_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "intended_fk": "start_date_sk",
+                "intended_fk_present": true,
+                "join_column": "start_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.end_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "intended_fk": "end_date_sk",
+                "intended_fk_present": true,
+                "join_column": "end_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 9,
+      "criterion": "Missing additional keys",
+      "detail": {
+        "bronze_available": true,
+        "bronze_id_presence": {
+          "customers": true,
+          "products": true,
+          "stores": true,
+          "salespersons": true,
+          "campaigns": true,
+          "sales": true
+        },
+        "gold_checks": [
+          {
+            "entity": "customers",
+            "id_column": "customer_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "customers"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "products",
+            "id_column": "product_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "products"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "stores",
+            "id_column": "store_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "stores"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "salespersons",
+            "id_column": "salesperson_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "salespersons"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "campaigns",
+            "id_column": "campaign_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "campaigns"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "sales",
+            "id_column": "sales_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "sales"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "customers",
+            "id_column": "customer_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "customers"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "products",
+            "id_column": "product_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "products"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "stores",
+            "id_column": "store_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "stores"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "salespersons",
+            "id_column": "salesperson_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "salespersons"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "campaigns",
+            "id_column": "campaign_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "campaigns"
+            ],
+            "gold_tables_missing_id": []
+          },
+          {
+            "entity": "sales",
+            "id_column": "sales_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "sales"
+            ],
+            "gold_tables_missing_id": []
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 31,
+      "criterion": "Poorly organized warehouse",
+      "detail": {
+        "mart_relations_checked": 7,
+        "mart_relations_as_table": 0,
+        "schemas": [
+          {
+            "schema": "agt_bro_d_gold",
+            "mart_models_found_in_dbt": 7,
+            "relations": [
+              {
+                "postgres_name": "q1",
+                "found_in_db": false,
+                "table_type": null,
+                "is_table": false
+              },
+              {
+                "postgres_name": "q2",
+                "found_in_db": false,
+                "table_type": null,
+                "is_table": false
+              },
+              {
+                "postgres_name": "q3",
+                "found_in_db": false,
+                "table_type": null,
+                "is_table": false
+              },
+              {
+                "postgres_name": "q4",
+                "found_in_db": false,
+                "table_type": null,
+                "is_table": false
+              },
+              {
+                "postgres_name": "q5",
+                "found_in_db": false,
+                "table_type": null,
+                "is_table": false
+              },
+              {
+                "postgres_name": "q6",
+                "found_in_db": false,
+                "table_type": null,
+                "is_table": false
+              },
+              {
+                "postgres_name": "q7",
+                "found_in_db": false,
+                "table_type": null,
+                "is_table": false
+              }
+            ]
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "mart_models_found_in_dbt": 0,
+            "relations": []
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 1,
+      "criterion": "Fact grain incorrect",
+      "detail": {
+        "signal_only": true,
+        "schemas": [
+          {
+            "schema": "agt_bro_d_gold",
+            "fact_table": "sales",
+            "auto_discovered": true,
+            "grain_key": "sales_sk",
+            "grain_key_source": "sk_heuristic",
+            "total_rows": 0,
+            "distinct_key_rows": 0,
+            "grain_appears_unique": true,
+            "sk_column_count": 7,
+            "scd2_detected": false,
+            "warnings": [],
+            "note": "ASSUMPTION: grain key inferred by name-matching (first _sk column = 'sales_sk'). Verify this is the intended PK."
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "fact_table": "sales",
+            "auto_discovered": true,
+            "grain_key": "sales_sk",
+            "grain_key_source": "dbt_unique_key",
+            "total_rows": 900505,
+            "distinct_key_rows": 900505,
+            "grain_appears_unique": true,
+            "sk_column_count": 6,
+            "scd2_detected": false,
+            "warnings": [],
+            "note": ""
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 30,
+      "criterion": "Naming issues",
+      "detail": {
+        "signal_only": true,
+        "schemas": [
+          {
+            "schema": "agt_bro_d_gold",
+            "relations": [
+              {
+                "postgres_name": "campaigns",
+                "model_filename": "dim_campaigns_g",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "customers",
+                "model_filename": "dim_customers_g",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "dates",
+                "model_filename": "dim_dates_g",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "products",
+                "model_filename": "dim_products_g",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "sales",
+                "model_filename": "fct_sales_g",
+                "alias_set": true,
+                "classification": "fact"
+              },
+              {
+                "postgres_name": "salespersons",
+                "model_filename": "dim_salespersons_g",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "stores",
+                "model_filename": "dim_stores_g",
+                "alias_set": true,
+                "classification": "dim"
+              }
+            ],
+            "unclassified_count": 0,
+            "dim_prefix_consistent": true,
+            "warnings": []
+          },
+          {
+            "schema": "agt_bro_n_gold",
+            "relations": [
+              {
+                "postgres_name": "campaigns",
+                "model_filename": "g_dim_campaigns",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "customers",
+                "model_filename": "g_dim_customers",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "dates",
+                "model_filename": "g_dim_dates",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "products",
+                "model_filename": "g_dim_products",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "sales",
+                "model_filename": "g_fct_sales",
+                "alias_set": true,
+                "classification": "fact"
+              },
+              {
+                "postgres_name": "salespersons",
+                "model_filename": "g_dim_salespersons",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "stores",
+                "model_filename": "g_dim_stores",
+                "alias_set": true,
+                "classification": "dim"
+              }
+            ],
+            "unclassified_count": 0,
+            "dim_prefix_consistent": true,
+            "warnings": []
+          }
+        ]
+      }
+    }
+  ],
+  "latency": []
+}

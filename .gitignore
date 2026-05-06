@@ -1,7 +1,15 @@
+# Repo copies included for reference
 retail_dbt_agentic/
+retail_dbt_robotic/ 
 iLab_Project6/
 
-*.csv
+# Large datasets 
+postgres_setup/data/
+
+# Large logs 
+*session*
+*.log
+
 *Zone.Identifier
 
 # Virtual environments
@@ -22,10 +30,13 @@ __pycache__/
 
 # Secrets / local config
 .env
+*.env
 .env.*
 !.env.example
 .pypirc
 poetry.toml
+.claude
+CLAUDE.md
 
 # Data
 /data/
@@ -41,3 +52,6 @@ dbt_packages/
 outputs/
 outputs/backups/
 outputs/logs/
+
+# Temp 
+~$*

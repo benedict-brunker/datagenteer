@@ -254,11 +254,16 @@ def penalty_heatmap(
 _NORM_COLORS = ["#4C85BE", "#E8943A", "#5AAB61", "#B85C5C", "#8E6BBF", "#6BBFBF"]
 
 
+_SENTINEL_VALUE = -1.0
+_SENTINEL_COLOR = "#d32f2f"
+
+
 def normalized_score_bars(
     df: pd.DataFrame,
     score_cols: list[str],
     *,
     participant_col: str = "participant_id",
+    participant_labels: list[str] | None = None,
     bar_labels: dict[str, str] | None = None,
     colors: list[str] | None = None,
     figsize: tuple[float, float] | None = None,
@@ -279,6 +284,10 @@ def normalized_score_bars(
     participant_col:
         Column used as group labels on the x-axis. Defaults to
         ``"participant_id"``.
+    participant_labels:
+        Optional list of display labels for the x-axis tick marks, one per
+        row in ``df``. Must have the same length as ``df``. Falls back to the
+        values in ``participant_col`` if omitted.
     bar_labels:
         Optional mapping from column name to display name used in the legend,
         e.g. ``{"qual_norm": "Quality", "avg_latency_norm": "Latency"}``.
@@ -298,6 +307,12 @@ def normalized_score_bars(
     Returns
     -------
     (fig, ax)
+
+    Notes
+    -----
+    A bar value of exactly ``-1.0`` is treated as a sentinel meaning "no views
+    materialized". Such bars are coloured red regardless of the ``colors``
+    argument and a "No Views Materialized" entry is appended to the legend.
     """
     if not score_cols:
         raise ValueError("score_cols must contain at least one column name.")
@@ -307,6 +322,14 @@ def normalized_score_bars(
 
     participants = df[participant_col].tolist()
     n_p = len(participants)
+
+    if participant_labels is not None and len(participant_labels) != n_p:
+        raise ValueError(
+            f"participant_labels length ({len(participant_labels)}) must match "
+            f"number of rows in df ({n_p})."
+        )
+    xtick_labels = participant_labels if participant_labels is not None else participants
+
     n_s = len(score_cols)
 
     palette = (colors if colors is not None else _NORM_COLORS)[:n_s]
@@ -321,22 +344,20 @@ def normalized_score_bars(
 
     fig, ax = plt.subplots(figsize=figsize)
 
+    sentinel_drawn = False
     for col, label, color, offset in zip(score_cols, labels, palette, offsets):
         values = df[col].tolist()
-        x = group_pos + offset
-        ax.bar(
-            x, values,
-            width=BAR_W,
-            color=color,
-            edgecolor="#333333",
-            linewidth=0.6,
-            label=label,
-            zorder=2,
-        )
-        if annotate:
-            for xi, v in zip(x, values):
-                if pd.isna(v):
-                    continue
+        xs = group_pos + offset
+        for xi, v in zip(xs, values):
+            if pd.isna(v):
+                continue
+            is_sentinel = float(v) == _SENTINEL_VALUE
+            bar_color = _SENTINEL_COLOR if is_sentinel else color
+            ax.bar(xi, v, width=BAR_W, color=bar_color, edgecolor="#333333",
+                   linewidth=0.6, zorder=2)
+            if is_sentinel:
+                sentinel_drawn = True
+            if annotate and not is_sentinel:
                 pad = 0.02 * (ylim[1] - ylim[0])
                 va = "bottom" if v >= 0 else "top"
                 y_pos = v + pad if v >= 0 else v - pad
@@ -344,7 +365,7 @@ def normalized_score_bars(
 
     ax.axhline(0, color="#555555", linewidth=0.9, zorder=3)
     ax.set_xticks(group_pos)
-    ax.set_xticklabels(participants, fontsize=10)
+    ax.set_xticklabels(xtick_labels, fontsize=10)
     ax.set_xlim(group_pos[0] - 0.55, group_pos[-1] + 0.55)
     ax.set_ylim(*ylim)
     ax.set_ylabel("Normalized score", fontsize=10)
@@ -352,10 +373,169 @@ def normalized_score_bars(
     ax.yaxis.grid(True, color="#dddddd", linewidth=0.7, zorder=0)
     ax.set_axisbelow(True)
     ax.spines[["top", "right"]].set_visible(False)
-    ax.legend(fontsize=8, framealpha=0.92, edgecolor="#cccccc")
+
+    legend_handles = [
+        mpatches.Patch(facecolor=palette[i], edgecolor="#333333", label=labels[i])
+        for i in range(n_s)
+    ]
+    if sentinel_drawn:
+        legend_handles.append(
+            mpatches.Patch(facecolor=_SENTINEL_COLOR, edgecolor="#333333",
+                           label="No views materialized")
+        )
+    ax.legend(handles=legend_handles, fontsize=8, framealpha=0.92, edgecolor="#cccccc")
 
     fig.tight_layout()
     return fig, ax
+
+
+# ── Resource usage dual-axis bar chart ────────────────────────────────────────
+
+_TOKEN_COLORS: tuple[str, str] = ("#4C85BE", "#A8C8E8")   # prompt / completion
+_TIME_COLORS:  tuple[str, str] = ("#E8943A", "#F5C896")   # first / second time segment
+
+
+def resource_usage_bars(
+    df: pd.DataFrame,
+    *,
+    participant_col: str = "workflow_type",
+    token_cols: tuple[str, str] = ("prompt_tokens", "completion_tokens"),
+    time_cols: tuple[str, str] = ("human_labour_s", "agent_duration_s"),
+    participant_labels: list[str] | None = None,
+    bar_labels: dict[str, str] | None = None,
+    token_colors: tuple[str, str] | None = None,
+    time_colors: tuple[str, str] | None = None,
+    token_ylabel: str = "Tokens",
+    time_ylabel: str = "Duration (s)",
+    figsize: tuple[float, float] | None = None,
+    title: str = "Resource Usage by Participant",
+) -> tuple[Figure, tuple[Axes, Axes]]:
+    """Dual-axis grouped stacked bar chart of token usage and time duration.
+
+    Each participant group has two side-by-side bars:
+    - Left bar (left y-axis): stacked token counts — token_cols[0] below, token_cols[1] above.
+    - Right bar (right y-axis): stacked durations — time_cols[0] below, time_cols[1] above.
+    NaN values are treated as 0.
+
+    Parameters
+    ----------
+    df:
+        One row per participant. Must contain ``participant_col`` and all four
+        ``token_cols`` / ``time_cols`` columns.
+    participant_col:
+        Column used as x-axis group labels. Defaults to ``"workflow_type"``.
+    token_cols:
+        ``(bottom_segment, top_segment)`` column names for the token stacked bar.
+    time_cols:
+        ``(bottom_segment, top_segment)`` column names for the time stacked bar.
+    participant_labels:
+        Optional display labels for x-axis ticks, one per row in ``df``.
+        Falls back to the values in ``participant_col`` if omitted.
+    bar_labels:
+        Optional mapping from column name to legend display name,
+        e.g. ``{"prompt_tokens": "Prompt", "completion_tokens": "Completion"}``.
+        Unmapped columns fall back to the column name.
+    token_colors:
+        Two colours for ``token_cols[0]`` and ``token_cols[1]`` respectively.
+    time_colors:
+        Two colours for ``time_cols[0]`` and ``time_cols[1]`` respectively.
+    token_ylabel:
+        Left y-axis label.
+    time_ylabel:
+        Right y-axis label.
+    figsize:
+        ``(width, height)`` in inches. Auto-sized if omitted.
+    title:
+        Axes title.
+
+    Returns
+    -------
+    (fig, (ax_token, ax_time)) — the Figure and both Axes objects.
+    """
+    all_cols = [participant_col, *token_cols, *time_cols]
+    missing = [c for c in all_cols if c not in df.columns]
+    if missing:
+        raise ValueError(f"Columns not found in DataFrame: {missing}")
+
+    n_p = len(df)
+    if n_p == 0:
+        raise ValueError("DataFrame is empty.")
+
+    if participant_labels is not None and len(participant_labels) != n_p:
+        raise ValueError(
+            f"participant_labels length ({len(participant_labels)}) must match "
+            f"number of rows in df ({n_p})."
+        )
+    xtick_labels = participant_labels if participant_labels is not None else df[participant_col].tolist()
+
+    tok_colors = token_colors if token_colors is not None else _TOKEN_COLORS
+    tim_colors = time_colors  if time_colors  is not None else _TIME_COLORS
+    lbl = bar_labels or {}
+
+    group_pos = np.arange(n_p, dtype=float)
+    BAR_W = 0.35
+    token_xs = group_pos - (BAR_W / 2 + 0.02)
+    time_xs  = group_pos + (BAR_W / 2 + 0.02)
+
+    if figsize is None:
+        figsize = (max(6.0, n_p * 2.2 + 1.5), 5.5)
+
+    fig, ax_tok = plt.subplots(figsize=figsize)
+    ax_tim = ax_tok.twinx()
+
+    def _vals(col: str) -> np.ndarray:
+        return df[col].fillna(0).to_numpy(dtype=float)
+
+    # ── Token bars (left axis) ────────────────────────────────────────────────
+    tok_b = _vals(token_cols[0])
+    tok_t = _vals(token_cols[1])
+    ax_tok.bar(token_xs, tok_b, width=BAR_W,
+               color=tok_colors[0], edgecolor="#333333", linewidth=0.6, zorder=2)
+    ax_tok.bar(token_xs, tok_t, width=BAR_W, bottom=tok_b,
+               color=tok_colors[1], edgecolor="#333333", linewidth=0.6, zorder=2)
+
+    # ── Time bars (right axis) ────────────────────────────────────────────────
+    tim_b = _vals(time_cols[0])
+    tim_t = _vals(time_cols[1])
+    ax_tim.bar(time_xs, tim_b, width=BAR_W,
+               color=tim_colors[0], edgecolor="#333333", linewidth=0.6, zorder=2)
+    ax_tim.bar(time_xs, tim_t, width=BAR_W, bottom=tim_b,
+               color=tim_colors[1], edgecolor="#333333", linewidth=0.6, zorder=2)
+
+    # ── Axes formatting ───────────────────────────────────────────────────────
+    ax_tok.set_xticks(group_pos)
+    ax_tok.set_xticklabels(xtick_labels, fontsize=10)
+    ax_tok.set_xlim(group_pos[0] - 0.6, group_pos[-1] + 0.6)
+    ax_tok.set_ylim(bottom=0)
+    ax_tok.set_ylabel(token_ylabel, fontsize=10, color=tok_colors[0])
+    ax_tok.tick_params(axis="y", labelcolor=tok_colors[0])
+    ax_tok.yaxis.grid(True, color="#dddddd", linewidth=0.7, zorder=0)
+    ax_tok.set_axisbelow(True)
+    ax_tok.spines[["top"]].set_visible(False)
+
+    ax_tim.set_ylim(bottom=0)
+    ax_tim.set_ylabel(time_ylabel, fontsize=10, color=tim_colors[0])
+    ax_tim.tick_params(axis="y", labelcolor=tim_colors[0])
+    ax_tim.spines[["top"]].set_visible(False)
+
+    ax_tok.set_title(title, fontsize=12, fontweight="bold", pad=12)
+
+    # ── Legend ────────────────────────────────────────────────────────────────
+    legend_handles = [
+        mpatches.Patch(facecolor=tok_colors[0], edgecolor="#333333",
+                       label=lbl.get(token_cols[0], token_cols[0])),
+        mpatches.Patch(facecolor=tok_colors[1], edgecolor="#333333",
+                       label=lbl.get(token_cols[1], token_cols[1])),
+        mpatches.Patch(facecolor=tim_colors[0], edgecolor="#333333",
+                       label=lbl.get(time_cols[0], time_cols[0])),
+        mpatches.Patch(facecolor=tim_colors[1], edgecolor="#333333",
+                       label=lbl.get(time_cols[1], time_cols[1])),
+    ]
+    ax_tok.legend(handles=legend_handles, fontsize=8, framealpha=0.92,
+                  edgecolor="#cccccc", loc="upper right")
+
+    fig.tight_layout()
+    return fig, (ax_tok, ax_tim)
 
 
 # ── Analytical View bar chart ─────────────────────────────────────────────────

@@ -96,9 +96,10 @@ def penalty_heatmap(
     figsize: tuple[float, float] | None = None,
     title: str = "Penalty Heatmap by Failure Criterion",
     annotate: bool = True,
+    show_legend: bool = True,
     legend_wrap_width: int = 52,
 ) -> tuple[Figure, Axes]:
-    """Draw a red-shaded penalty heatmap with a per-row severity description legend.
+    """Draw a red-shaded penalty heatmap with an optional per-row severity description legend.
 
     Parameters
     ----------
@@ -118,8 +119,12 @@ def penalty_heatmap(
         Axes title shown above the heatmap.
     annotate:
         Write the numeric penalty inside each cell (default True).
+    show_legend:
+        Show the Severity Description legend panel to the right of the heatmap
+        (default True). Set to False to render the heatmap alone.
     legend_wrap_width:
         Character width for text wrapping in the legend panel (default 52).
+        Ignored when ``show_legend=False``.
 
     Returns
     -------
@@ -136,32 +141,37 @@ def penalty_heatmap(
     if matrix.empty:
         raise ValueError("No rows remain after filtering — all penalties are zero.")
 
-    # Build per-row legend entries (positional: row i of matrix == row i of df_filt).
-    legend_entries: list[list[str]] = []
-    for _, df_row in df_filt.iterrows():
-        matrix_row = matrix.iloc[len(legend_entries)]
-        unique_penalties = sorted({v for v in matrix_row.values if v != 0})
-        legend_entries.append(_legend_lines(df_row, unique_penalties, legend_wrap_width))
-
     n_rows, n_cols = matrix.shape
 
     _HEATMAP_COL_W = 1.8   # inches per workflow column
     _LEGEND_W = 5.5        # inches for legend panel
     _LABEL_MARGIN = 3.2    # inches for y-axis tick labels
 
+    if show_legend:
+        # Build per-row legend entries (positional: row i of matrix == row i of df_filt).
+        legend_entries: list[list[str]] = []
+        for _, df_row in df_filt.iterrows():
+            matrix_row = matrix.iloc[len(legend_entries)]
+            unique_penalties = sorted({v for v in matrix_row.values if v != 0})
+            legend_entries.append(_legend_lines(df_row, unique_penalties, legend_wrap_width))
+
     if figsize is None:
-        fig_w = n_cols * _HEATMAP_COL_W + _LEGEND_W + _LABEL_MARGIN
+        legend_w = _LEGEND_W if show_legend else 0.0
+        fig_w = n_cols * _HEATMAP_COL_W + legend_w + _LABEL_MARGIN
         fig_h = max(5.0, n_rows * 0.5 + 1.5)
         figsize = (fig_w, fig_h)
 
-    fig, (ax_heat, ax_leg) = plt.subplots(
-        1, 2,
-        figsize=figsize,
-        gridspec_kw={
-            "width_ratios": [n_cols * _HEATMAP_COL_W, _LEGEND_W],
-            "wspace": 0.03,
-        },
-    )
+    if show_legend:
+        fig, (ax_heat, ax_leg) = plt.subplots(
+            1, 2,
+            figsize=figsize,
+            gridspec_kw={
+                "width_ratios": [n_cols * _HEATMAP_COL_W, _LEGEND_W],
+                "wspace": 0.03,
+            },
+        )
+    else:
+        fig, ax_heat = plt.subplots(1, 1, figsize=figsize)
 
     # ── Heatmap ──────────────────────────────────────────────────────────────
     abs_matrix = matrix.abs().values.astype(float)
@@ -202,40 +212,150 @@ def penalty_heatmap(
 
     ax_heat.set_title(title, fontsize=11, fontweight="bold", pad=14)
 
-    # ── Legend panel ─────────────────────────────────────────────────────────
-    # y-axis matches heatmap: row 0 at top, row n_rows-1 at bottom.
-    ax_leg.set_xlim(0, 1)
-    ax_leg.set_ylim(n_rows - 0.5, -0.5)
-    ax_leg.axis("off")
+    if show_legend:
+        # ── Legend panel ─────────────────────────────────────────────────────────
+        # y-axis matches heatmap: row 0 at top, row n_rows-1 at bottom.
+        ax_leg.set_xlim(0, 1)
+        ax_leg.set_ylim(n_rows - 0.5, -0.5)
+        ax_leg.axis("off")
 
-    # Alternating row backgrounds for scannability.
-    for ri in range(n_rows):
-        ax_leg.axhspan(ri - 0.5, ri + 0.5, color="#f4f4f4" if ri % 2 == 0 else "#ffffff", lw=0)
+        # Alternating row backgrounds for scannability.
+        for ri in range(n_rows):
+            ax_leg.axhspan(ri - 0.5, ri + 0.5, color="#f4f4f4" if ri % 2 == 0 else "#ffffff", lw=0)
 
-    # Thin horizontal rules at row boundaries.
-    for ri in range(n_rows + 1):
-        ax_leg.axhline(ri - 0.5, color="#dddddd", linewidth=0.5, lw=0.5)
+        # Thin horizontal rules at row boundaries.
+        for ri in range(n_rows + 1):
+            ax_leg.axhline(ri - 0.5, color="#dddddd", linewidth=0.5, lw=0.5)
 
-    for ri, lines in enumerate(legend_entries):
+        for ri, lines in enumerate(legend_entries):
+            ax_leg.text(
+                0.04, ri,
+                "\n".join(lines),
+                va="center", ha="left",
+                fontsize=6.5,
+                linespacing=1.35,
+                color="#222222",
+            )
+
+        # Column header, positioned to match heatmap x-tick labels (top of axes).
         ax_leg.text(
-            0.04, ri,
-            "\n".join(lines),
-            va="center", ha="left",
-            fontsize=6.5,
-            linespacing=1.35,
-            color="#222222",
+            0.04, 1.035, "Severity Description",
+            va="bottom", ha="left",
+            fontsize=9, fontweight="bold", color="#333333",
+            transform=ax_leg.transAxes,
         )
-
-    # Column header, positioned to match heatmap x-tick labels (top of axes).
-    ax_leg.text(
-        0.04, 1.035, "Severity Description",
-        va="bottom", ha="left",
-        fontsize=9, fontweight="bold", color="#333333",
-        transform=ax_leg.transAxes,
-    )
 
     fig.tight_layout()
     return fig, ax_heat
+
+
+# ── Normalized score bar chart ────────────────────────────────────────────────
+
+_NORM_COLORS = ["#4C85BE", "#E8943A", "#5AAB61", "#B85C5C", "#8E6BBF", "#6BBFBF"]
+
+
+def normalized_score_bars(
+    df: pd.DataFrame,
+    score_cols: list[str],
+    *,
+    participant_col: str = "participant_id",
+    bar_labels: dict[str, str] | None = None,
+    colors: list[str] | None = None,
+    figsize: tuple[float, float] | None = None,
+    title: str = "Normalized Scores by Participant",
+    ylim: tuple[float, float] = (-1.0, 1.0),
+    annotate: bool = False,
+) -> tuple[Figure, Axes]:
+    """Grouped bar chart of pre-normalized scores, one group per participant.
+
+    Parameters
+    ----------
+    df:
+        One row per participant. Must contain ``participant_col`` and all
+        ``score_cols``.
+    score_cols:
+        Columns holding normalized scores (values expected in ``ylim`` range).
+        Each column produces one bar per participant group.
+    participant_col:
+        Column used as group labels on the x-axis. Defaults to
+        ``"participant_id"``.
+    bar_labels:
+        Optional mapping from column name to display name used in the legend,
+        e.g. ``{"qual_norm": "Quality", "avg_latency_norm": "Latency"}``.
+        Unmapped columns fall back to the column name.
+    colors:
+        One colour per entry in ``score_cols``. Cycles through
+        ``_NORM_COLORS`` if omitted.
+    figsize:
+        ``(width, height)`` in inches. Auto-sized if omitted.
+    title:
+        Axes title.
+    ylim:
+        Y-axis limits. Defaults to ``(-1.0, 1.0)``.
+    annotate:
+        Write the numeric value above/below each bar (default False).
+
+    Returns
+    -------
+    (fig, ax)
+    """
+    if not score_cols:
+        raise ValueError("score_cols must contain at least one column name.")
+    missing = [c for c in score_cols + [participant_col] if c not in df.columns]
+    if missing:
+        raise ValueError(f"Columns not found in DataFrame: {missing}")
+
+    participants = df[participant_col].tolist()
+    n_p = len(participants)
+    n_s = len(score_cols)
+
+    palette = (colors if colors is not None else _NORM_COLORS)[:n_s]
+    labels = [(bar_labels or {}).get(col, col) for col in score_cols]
+
+    BAR_W = 0.7 / n_s
+    offsets = np.linspace(-(n_s - 1) / 2 * BAR_W, (n_s - 1) / 2 * BAR_W, n_s)
+    group_pos = np.arange(n_p, dtype=float)
+
+    if figsize is None:
+        figsize = (max(6.0, n_p * 1.8 + 1.5), 5.0)
+
+    fig, ax = plt.subplots(figsize=figsize)
+
+    for col, label, color, offset in zip(score_cols, labels, palette, offsets):
+        values = df[col].tolist()
+        x = group_pos + offset
+        ax.bar(
+            x, values,
+            width=BAR_W,
+            color=color,
+            edgecolor="#333333",
+            linewidth=0.6,
+            label=label,
+            zorder=2,
+        )
+        if annotate:
+            for xi, v in zip(x, values):
+                if pd.isna(v):
+                    continue
+                pad = 0.02 * (ylim[1] - ylim[0])
+                va = "bottom" if v >= 0 else "top"
+                y_pos = v + pad if v >= 0 else v - pad
+                ax.text(xi, y_pos, f"{v:.2f}", ha="center", va=va, fontsize=7)
+
+    ax.axhline(0, color="#555555", linewidth=0.9, zorder=3)
+    ax.set_xticks(group_pos)
+    ax.set_xticklabels(participants, fontsize=10)
+    ax.set_xlim(group_pos[0] - 0.55, group_pos[-1] + 0.55)
+    ax.set_ylim(*ylim)
+    ax.set_ylabel("Normalized score", fontsize=10)
+    ax.set_title(title, fontsize=12, fontweight="bold", pad=12)
+    ax.yaxis.grid(True, color="#dddddd", linewidth=0.7, zorder=0)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(fontsize=8, framealpha=0.92, edgecolor="#cccccc")
+
+    fig.tight_layout()
+    return fig, ax
 
 
 # ── Analytical View bar chart ─────────────────────────────────────────────────

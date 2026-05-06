@@ -22,6 +22,9 @@ dbt-postgres = ">=1.10.0,<2.0.0"
 openpyxl = ">=3.1,<4.0"
 ipykernel = "^7.2.0"
 pandas = "^3.0.2"
+matplotlib = "^3.10.9"
+seaborn = "^0.13.2"
+altair = "^6.1.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.0.3"

@@ -1,0 +1,5 @@
+total_sales_amount: sum(total_amount) 
+total_transactions: count(*) 
+transacting_customers: count(distinct customer_sk) 
+average_sale_amount: avg(total_amount) 
+

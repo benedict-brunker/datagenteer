@@ -1,0 +1,34 @@
+experiment,schema_prefix,timestamp,failure_id,cluster,criterion,automatability,severity,penalty
+experiment_0,agt_bro,2026-05-04T02:53:15Z,1,Factual Integrity,Fact grain incorrect,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,2,Factual Integrity,Duplicate fact rows,P,none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,3,Factual Integrity,Fact PK issue,P,minor,-1
+experiment_0,agt_bro,2026-05-04T02:53:15Z,4,Dimensional Integrity,Dimension grain incorrect,P,none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,5,Dimensional Integrity,Duplicate dimension rows,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,6,Dimensional Integrity,Missing dimension PK,P,none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,7,Relational Integrity,Missing FK (blocking joins),(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,8,Relational Integrity,Missing interdimensional FK,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,9,Extensibility,Missing additional keys,P,none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,10,Analytical View (Q1),Cannot answer question,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,11,Analytical View (Q1),Incorrect or missing metrics,H,none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,12,Analytical View (Q1),No refactoring,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,13,Analytical View(Q2),Cannot answer question,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,14,Analytical View (Q2),Incorrect or missing metrics,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,15,Analytical View (Q2),No refactoring,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,16,Analytical View (Q3),Cannot answer question,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,17,Analytical View (Q3),Incorrect or missing metrics,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,18,Analytical View (Q3),No refactoring,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,19,Analytical View (Q4),Cannot answer question,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,20,Analytical View (Q4),Incorrect or missing metrics,H,serious,-10
+experiment_0,agt_bro,2026-05-04T02:53:15Z,21,Analytical View (Q4),No refactoring,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,22,Analytical View (Q5),Cannot answer question,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,23,Analytical View (Q5),Incorrect or missing metrics,H,moderate,-5
+experiment_0,agt_bro,2026-05-04T02:53:15Z,24,Analytical View (Q5),No refactoring,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,25,Analytical Insight (Q5),Irrelevant or missing analysis,H,serious,-10
+experiment_0,agt_bro,2026-05-04T02:53:15Z,26,Analytical Insight (Q5),Weak justification,H,serious,-10
+experiment_0,agt_bro,2026-05-04T02:53:15Z,27,Analytical Insight (Q6),No clarification of ambiguity,H,serious,-10
+experiment_0,agt_bro,2026-05-04T02:53:15Z,28,Analytical Insight (Q6),Weak reasoning,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,29,Analytical Insight (Q7),Attempted to answer unanswerable,H,max,-15
+experiment_0,agt_bro,2026-05-04T02:53:15Z,30,Operational,Naming issues,P,minor,-1
+experiment_0,agt_bro,2026-05-04T02:53:15Z,31,Operational,Poor ingestion design,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,32,Operational,Poorly organized warehouse,(P->H),none,0
+experiment_0,agt_bro,2026-05-04T02:53:15Z,33,Fatal,Model doesn't build,P,none,0

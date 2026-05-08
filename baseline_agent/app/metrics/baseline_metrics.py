@@ -42,7 +42,8 @@ class BaselineSessionMetrics:
 
     # timing
     _session_start_monotonic: float = field(default_factory=time.monotonic, init=False)
-    _human_review_start_monotonic: Optional[float] = field(default=None, init=False)
+    _last_agent_response_monotonic: Optional[float] = field(default=None, init=False)
+    #_human_review_start_monotonic: Optional[float] = field(default=None, init=False) ##old logic
     _compile_start_monotonic: Optional[float] = field(default=None, init=False)
     _build_start_monotonic: Optional[float] = field(default=None, init=False)
 
@@ -60,6 +61,7 @@ class BaselineSessionMetrics:
     # human decisions
     approvals: int = 0
     rejections: int = 0
+    guidance_turns: int = 0
 
     # proposal iterations
     proposal_iterations: int = 0
@@ -91,21 +93,41 @@ class BaselineSessionMetrics:
 
     #-------------------------Human timing -----------------
 
-    def start_human_review(self, reason: str = "") -> None:
-        if self._human_review_start_monotonic is None:
-            self._human_review_start_monotonic = time.monotonic()
-            self.record_event("human_review_started", reason=reason)
+##### OLD LOGIC
+    # def start_human_review(self, reason: str = "") -> None:
+    #     if self._human_review_start_monotonic is None:
+    #         self._human_review_start_monotonic = time.monotonic()
+    #         self.record_event("human_review_started", reason=reason)
 
-    def end_human_review(self, outcome: str = "") -> None:
-        if self._human_review_start_monotonic is None:
+    # def end_human_review(self, outcome: str = "") -> None:
+    #     if self._human_review_start_monotonic is None:
+    #         return
+
+    #     duration = time.monotonic() - self._human_review_start_monotonic
+    #     self.total_human_duration_s += duration
+    #     self._human_review_start_monotonic = None
+    #     self.record_event(
+    #         "human_review_finished",
+    #         outcome=outcome,
+    #         duration_s=round(duration, 3),
+    #     )
+#####  END OLD LOGIC
+
+    def mark_agent_response_finished(self) -> None:
+        self._last_agent_response_monotonic = time.monotonic()
+        self.record_event("agent_response_finished")
+
+    def record_human_response_time(self, reason: str = "human_input") -> None:
+        if self._last_agent_response_monotonic is None:
             return
 
-        duration = time.monotonic() - self._human_review_start_monotonic
+        duration = time.monotonic() - self._last_agent_response_monotonic
         self.total_human_duration_s += duration
-        self._human_review_start_monotonic = None
+        self._last_agent_response_monotonic = None
+
         self.record_event(
-            "human_review_finished",
-            outcome=outcome,
+            "human_response_time_recorded",
+            reason=reason,
             duration_s=round(duration, 3),
         )
 
@@ -197,6 +219,12 @@ class BaselineSessionMetrics:
         self.rejections += 1
         self.record_event("rejection_recorded", rejections=self.rejections)
 
+    def record_guidance_turn(self) -> None:
+        self.guidance_turns += 1
+        self.record_event(
+            "guidance_turn_recorded",
+            guidance_turns=self.guidance_turns,
+        )
 
     ### iterations
     def record_proposal_iteration(self) -> None:
@@ -248,23 +276,26 @@ class BaselineSessionMetrics:
             "ended_at": datetime.now(timezone.utc).isoformat(),
             "final_task_status": self.final_task_status,
             "metrics": {
-                "total_session_duration_s": round(total_session_duration_s, 3),
-                "human_duration_s": round(self.total_human_duration_s, 3),
-                "agent_duration_s": round(agent_duration_s, 3),
-                "prompt_tokens": self.prompt_tokens,
-                "completion_tokens": self.completion_tokens,
-                "total_tokens": self.total_tokens,
-                "estimated_cost_usd": round(self.estimated_cost_usd, 6),
-                "dbt_compile_latency_s": round(self.total_compile_latency_s, 3),
-                "dbt_build_latency_s": round(self.total_build_latency_s, 3),
-                "total_dbt_latency_s": round(total_dbt_latency_s, 3),
-                "approvals": self.approvals,
-                "rejections": self.rejections,
-                "proposal_iterations": self.proposal_iterations,
-                "total_tool_requests": self.total_tool_requests,
-                "tool_request_types": dict(sorted(self.tool_request_counts.items())),
-                "total_tool_executions": self.total_tool_executions,
-                "tool_execution_types": dict(sorted(self.tool_execution_counts.items())),
+                "M1_task_completion": 1 if self.final_task_status == "success" else 0,
+                "M2_total_duration_s": round(total_session_duration_s, 3),
+                "M3_agent_duration_s": round(agent_duration_s, 3),
+                "M4_human_duration_s": round(self.total_human_duration_s, 3),
+                "M5_total_tokens": self.total_tokens,
+                "M6_prompt_tokens": self.prompt_tokens,
+                "M7_completion_tokens": self.completion_tokens,
+                "M8_tool_call_count": self.total_tool_executions,                
+                "M10_dbt_total_latency_s": round(total_dbt_latency_s, 3),
+                "M12_human_interventions": (self.approvals + self.rejections + self.guidance_turns),
+                "M13_estimated_cost_usd": round(self.estimated_cost_usd, 6),
+                "EX1_dbt_compile_latency_s": round(self.total_compile_latency_s, 3),
+                "EX2_dbt_build_latency_s": round(self.total_build_latency_s, 3),
+                "EX3_human_approvals": self.approvals,
+                "EX4_human_rejections": self.rejections,
+                "EX5_human_guidance_turns": self.guidance_turns,
+                "EX6_proposal_iterations": self.proposal_iterations,
+                "EX7_total_tool_requests": self.total_tool_requests,
+                "EX8_tool_request_types": dict(sorted(self.tool_request_counts.items())),
+                "EX9_tool_execution_types": dict(sorted(self.tool_execution_counts.items())),
             },
             "events": self.events,
         }

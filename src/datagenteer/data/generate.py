@@ -7,7 +7,9 @@ Usage:
         --sql-dir postgres_setup/sql_scripts/v2 \\
         --year 2025 --quarter 1 \\
         --change-fraction 0.10 \\
-        --seed 42
+        --seed 6
+
+        To reproduce results, use --seed 6, or pass nothing to --seed to default to 6
 """
 import argparse
 from pathlib import Path
@@ -15,7 +17,6 @@ from pathlib import Path
 import numpy as np
 
 from datagenteer.data import _customers, _campaigns, _facts, _sql_writer
-
 
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Generate synthetic 2025 retail data sources.")
@@ -26,7 +27,7 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("--year",             type=int,   default=2025)
     p.add_argument("--quarter",          type=int,   default=1, choices=[1, 2, 3, 4])
     p.add_argument("--change-fraction",  type=float, default=0.10, help="Fraction of customers with changed attributes")
-    p.add_argument("--seed",             type=int,   default=42)
+    p.add_argument("--seed",             type=int,   default=6)
     p.add_argument("--fact-count",       type=int,   default=None, help="Override fact row count (default: auto-scaled to quarter)")
     return p.parse_args()
 

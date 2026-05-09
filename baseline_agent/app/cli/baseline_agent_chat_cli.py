@@ -444,11 +444,27 @@ def process_normal_user_turn(
     - updates session status for completed non-approval turns
     - saves the current session history to JSON
     """
+
+    metrics_session = get_metrics_session()
+
+    # Count any additional human input after the initial prompt as guidance,
+    # and count the review time since the last agent response as human duration.
+    if session_state.messages and metrics_session:
+        metrics_session.record_human_response_time(reason="guidance")
+        metrics_session.record_guidance_turn()
+
+    # If the user gives guidance while approval is pending, close the pending state
+    # without double-counting human duration through the old approval timer.
+    if session_state.pending_approval is not None:
+        session_state.pending_approval = None
+
     #store the new user message in the session history
     session_state.messages.append(HumanMessage(content=user_input))
 
     #send the full conversation history to the agent
     response_data = stream_agent_response(session_state.messages)
+    if metrics_session:
+        metrics_session.mark_agent_response_finished()
     final_response = response_data["final_text"]
 
     #store the final assistant response in the session history
@@ -492,11 +508,6 @@ def process_normal_user_turn(
             session_state.pending_approval = None
 
         if session_state.pending_approval is not None:
-            ##start human-review timing once the session enters an approval state
-            metrics_session = get_metrics_session()
-            if metrics_session:
-                metrics_session.start_human_review(reason="pending_approval")
-
             print("\n[CLI] Pending approval recorded. Type 'approve' or 'reject'.")
     else:
         print("\n[DEBUG] No approval marker detected in the agent response.")
@@ -533,19 +544,24 @@ def process_approval_turn(
     - updates session status
     - saves the latest session history to JSON
     """
-    ##no approval action can be processed if nothing is pending
     pending = session_state.pending_approval
     metrics_session = get_metrics_session()
+
     if pending is None:
         print("\n[CLI] There is no pending approval request.")
         return
 
+    # Count the time between the last agent response and this human approval/rejection.
+    if metrics_session:
+        metrics_session.record_human_response_time(
+            reason="approval" if approved else "rejection"
+        )
 
     # Rejection path: record the rejection, clear the pending action,
     ##and do not execute or apply anything
     if not approved:
         if metrics_session:
-            metrics_session.end_human_review(outcome="rejected")
+            ##metrics_session.end_human_review(outcome="rejected") ##old logic
             metrics_session.record_rejection()
 
         ##store a rejection message that reflects the type of pending action
@@ -576,7 +592,7 @@ def process_approval_turn(
     ##action depending on type (command or a file change)
     if approved:
         if metrics_session:
-            metrics_session.end_human_review(outcome="approved")
+            ##metrics_session.end_human_review(outcome="approved") ##old logic
             metrics_session.record_approval()
 
         ##safety check for malformed command approvals:

@@ -51,13 +51,14 @@ create table if not exists normalized_staging.dim_customers (
 	customer_segment TEXT null 
 	); 
 
--- Salespersons Dimension 
+-- Salespersons Dimension
 create table if not exists normalized_staging.dim_salespersons (
-	salesperson_sk TEXT null, 
-	salesperson_id TEXT null, 
-	salesperson_name TEXT null, 
-	salesperson_role TEXT null 
-	); 
+	salesperson_sk TEXT null,
+	salesperson_id TEXT null,
+	salesperson_name TEXT null,
+	salesperson_role TEXT null,
+	store_sk TEXT null
+	);
 
 -- Stores Dimension 
 create table if not exists normalized_staging.dim_stores (
@@ -117,10 +118,10 @@ csv header;
 select * from normalized_staging.dim_customers limit 5; 
 
 -- Salespersons 
-copy normalized_staging.dim_salespersons 
-from '/data/dim_salespersons.csv' 
-delimiter ',' 
-csv header;  
+copy normalized_staging.dim_salespersons
+from '/data/dim_salespersons_cleaned.csv'
+delimiter ','
+csv header;
 
 select * from normalized_staging.dim_salespersons limit 5;  
 

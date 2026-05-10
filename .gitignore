@@ -36,7 +36,6 @@ __pycache__/
 .pypirc
 poetry.toml
 .claude
-CLAUDE.md
 
 # Data
 /data/

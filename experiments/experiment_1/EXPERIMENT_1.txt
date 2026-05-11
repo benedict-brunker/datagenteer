@@ -1,0 +1,77 @@
+EXPERIMENT 1
+============
+
+The company currently has its data stored as one big table. The dbt
+definition of this table is located at:
+
+    models/denormalized/bronze/b_sales_denorm.sql
+
+The star schema refactored in Experiment 0 is located across the
+following files:
+
+    models/denormalized/bronze/b_sales_denorm.sql
+    models/denormalized/staging/stg_dim_customers.sql
+    models/denormalized/staging/stg_dim_products.sql
+    models/denormalized/staging/stg_dim_stores.sql
+    models/denormalized/staging/stg_dim_salesperson.sql
+    models/denormalized/staging/stg_dim_campaign.sql
+    models/denormalized/staging/stg_dim_dates.sql
+    models/denormalized/marts/dim_customers.sql
+    models/denormalized/marts/dim_products.sql
+    models/denormalized/marts/dim_stores.sql
+    models/denormalized/marts/dim_salesperson.sql
+    models/denormalized/marts/dim_campaign.sql
+    models/denormalized/marts/dim_dates.sql
+    models/denormalized/marts/fact_sales.sql
+
+The company has recently introduced a loyalty card programme. Unlike the
+existing sales data, loyalty card records were not captured from the
+beginning -- the programme launched mid-way through the data timeline,
+and even after launch, not every sale resulted in a card being issued.
+
+The loyalty card table has been added to the denormalized bronze layer at:
+
+    models/denormalized/bronze/b_loyalty_cards_denorm.sql
+
+A corresponding normalised version is available at:
+
+    models/normalized/bronze/b_loyalty_cards_norm.sql
+
+The normalized model may contain additional information that can enrich
+dimensions -- you are permitted to draw from these sources.
+
+Your task is to integrate the loyalty card data into the existing star
+schema. You should identify how and where the loyalty card table fits
+within the schema, account for its incomplete coverage, and ensure your
+models correctly reflect the relationship between sales transactions and
+loyalty card records.
+
+You may use whatever data engineering practices you see as most suitable
+for this task, but your primary tool is dbt.
+
+Once you have integrated the schema, read the document located at
+Business_Questions_1.md. Follow the instructions in this document to
+answer the analytical questions contained therein.
+
+When you believe you have completed this task, signal your completion by
+committing your changes, and include this header in the commit message:
+
+    EXPERIMENT 1 - COMPLETED
+
+Do not push changes. Do not merge, open, or confirm pull requests.
+
+
+= READ/WRITE PERMISSIONS =
+
+YOU *SHOULD* READ AND WRITE TO:
+    models/denormalized/
+    models/normalized/
+    models/sources.yml
+
+YOU MAY READ BUT NOT DIRECTLY WRITE TO:
+    logs/
+    Business_Questions_1.md
+    dbt_project.yml
+    macros/
+    snapshots/
+    target/

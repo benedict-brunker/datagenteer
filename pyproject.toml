@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "datagenteer"
-version = "0.1.0"
+version = "0.1.1"
 description = "Agentic Data Engineering"
 authors = [
     "alibg3 <alison.1702@hotmail.com>",

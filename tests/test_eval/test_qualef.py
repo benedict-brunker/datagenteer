@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-QUALEF_PATH = Path(__file__).parents[2] / "eval" / "qualef.json"
-EVAL_DIR = Path(__file__).parents[2] / "eval"
+QUALEF_PATH = Path(__file__).parents[2] / "src" / "datagenteer" / "eval" / "qualef.json"
+EVAL_DIR = Path(__file__).parents[2] / "src" / "datagenteer" / "eval"
 
 EXPECTED_IDS = set(range(1, 28))   # 1–27 inclusive
 REQUIRED_CRITERION_KEYS = {"id", "cluster", "description", "automatability",

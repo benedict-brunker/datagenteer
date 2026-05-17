@@ -1,0 +1,62 @@
+# analysis_config.yaml — experiment_0
+#
+# Per-experiment configuration for analyze.py.
+# Edit this file (not the scoring code) to adapt to a new experiment.
+
+# View → question ID mapping.
+#
+# From Experiment 1 onwards, participants follow a standard naming convention
+# (q<n>.sql), so this map is only needed as an override when participants use
+# non-standard names. In Experiment 0, participants were given no naming
+# convention, so a full explicit mapping is required here.
+#
+# Keys are mart view names (postgres alias or filename stem).
+# Values are question labels used in figures and output columns.
+# Views in the latency CSV that match the q<n> naming convention are mapped
+# automatically; this map handles legacy/custom names and can override auto-mapping.
+view_question_map:
+  q1_d: Q1
+  monthly_sales: Q1
+  q2_d: Q2
+  top_spenders: Q2
+  q3_d: Q3
+  quarterly_store_performance: Q3
+  q4_d: Q4
+  salesperson_performance: Q4
+  q5_d: Q5
+  location_demand: Q5
+  q6_d: Q6
+  products_to_stop: Q6
+  q7_d: Q7
+  campaign_effectiveness: Q7
+
+# View latency baseline strategy.
+# "auto" = per-view mean across participants (excluding execution_ms <= 0),
+#          computed at runtime from the consolidated latency CSV.
+# A numeric value (ms) uses a fixed global baseline instead.
+# Note: a per-view mean keeps scoring relative to what participants produced.
+# This is appropriate when n is small and absolute expectations are uncertain.
+# TODO: revisit before Exp 1 — if a competent external benchmark becomes available, prefer it.
+view_latency_ms_baseline: auto
+
+# Build latency baseline (seconds per model, full-refresh).
+# Source: dbt_build_latencies.xlsx (manually maintained controlled runs).
+# TODO: revisit — 0.25 has no strong empirical grounding.
+build_latency_s_per_model_baseline: 0.25
+
+# Cost baseline for logistic normalization: norm_cost = 1 / (1 + total_cost / baseline).
+# "auto" = mean participant total cost for this experiment (cohort-relative).
+# A numeric value (USD) uses a fixed baseline.
+# Exp 0 used $1 fixed, which made cost contribution nearly invisible (max ~0.015 of score).
+cost_baseline_usd: auto
+
+# Participant-level overrides applied after loading combined.csv.
+# Keyed by participant_id; each sub-key is a combined.csv column name.
+# Overrides are applied before scoring and logged for auditability.
+participant_overrides:
+  agt_bro:
+    human_interventions: 8
+  dbt_max:
+    human_labour_s: 1860      # 31 minutes manually timed
+    estimated_cost_usd: 0.0
+    human_interventions: 0

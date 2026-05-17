@@ -37,7 +37,7 @@ from typing import Any
 # ---------------------------------------------------------------------------
 
 def _is_control(participant_id: str) -> bool:
-    """Control group schema prefixes start with 'dbt' per CLAUDE.md convention."""
+    """Control group schema prefixes start with 'dbt' per convention."""
     return participant_id.startswith("dbt")
 
 
@@ -537,25 +537,15 @@ def consolidate_latency(
 # Main
 # ---------------------------------------------------------------------------
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--experiment", required=True, help="Experiment name, e.g. experiment_0")
-    parser.add_argument(
-        "--results-root",
-        default="evaluation/results",
-        help="Base directory for experiment results (default: evaluation/results)",
-    )
-    parser.add_argument(
-        "--env",
-        default=None,
-        help="Path to a KEY=VALUE env file with EVAL_DB_* credentials; enables "
-             "improved prompt_token estimation for agt_bro by querying the live DB",
-    )
-    args = parser.parse_args()
-
-    experiment_dir = Path(args.results_root) / args.experiment
+def run(
+    experiment: str,
+    results_root: str | Path = "evaluation/results",
+    env: str | None = None,
+) -> None:
+    """Programmatic entry point — callable without argparse."""
+    experiment_dir = Path(results_root) / experiment
     if not experiment_dir.is_dir():
-        sys.exit(f"Error: experiment directory not found: {experiment_dir}")
+        raise FileNotFoundError(f"Experiment directory not found: {experiment_dir}")
 
     # Auto-discover participants: subdirs that contain qual/<prefix>.csv
     participants: list[str] = []
@@ -567,18 +557,17 @@ def main() -> None:
             participants.append(subdir.name)
 
     if not participants:
-        sys.exit(f"Error: no participants found under {experiment_dir}")
+        raise RuntimeError(f"No participants found under {experiment_dir}")
 
     print(f"Participants discovered: {', '.join(participants)}")
 
     group_map = {p: ("control" if _is_control(p) else "agent") for p in participants}
 
-    # Open DB connection for improved agt_bro token estimation if --env was given
     conn = None
-    if args.env:
-        env_path = Path(args.env)
+    if env:
+        env_path = Path(env)
         if not env_path.exists():
-            sys.exit(f"Error: env file not found: {env_path}")
+            raise FileNotFoundError(f"Env file not found: {env_path}")
         try:
             conn = _open_pg_conn(_load_dotenv(env_path))
             print(f"DB connection opened for schema reconstruction ({env_path.name})")
@@ -586,9 +575,6 @@ def main() -> None:
             print(f"Warning: could not open DB connection ({exc}); falling back to content-length estimation", file=sys.stderr)
             conn = None
 
-    # ------------------------------------------------------------------
-    # Build combined participant rows
-    # ------------------------------------------------------------------
     combined_rows: list[dict[str, Any]] = []
     all_qual_ids: set[int] = set()
 
@@ -615,13 +601,11 @@ def main() -> None:
     if conn is not None:
         conn.close()
 
-    # Ensure every row has every qual_penalty_id column (fill missing with 0)
     qual_id_cols = [f"qual_penalty_id{fid}" for fid in sorted(all_qual_ids)]
     for row in combined_rows:
         for col in qual_id_cols:
             row.setdefault(col, 0)
 
-    # Define canonical column order
     quant_cols = [
         "num_sessions",
         "total_duration_s",
@@ -646,20 +630,16 @@ def main() -> None:
         + qual_id_cols
     )
 
-    # Write combined CSV
-    combined_out = experiment_dir / f"{args.experiment}_combined.csv"
+    combined_out = experiment_dir / f"{experiment}_combined.csv"
     with combined_out.open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(combined_rows)
     print(f"\nWrote: {combined_out}")
 
-    # ------------------------------------------------------------------
-    # Consolidate latency CSVs
-    # ------------------------------------------------------------------
     latency_rows = consolidate_latency(experiment_dir, participants, group_map)
     if latency_rows:
-        lat_out = experiment_dir / f"{args.experiment}_latency.csv"
+        lat_out = experiment_dir / f"{experiment}_latency.csv"
         lat_fieldnames = ["participant_id", "group"] + [
             k for k in latency_rows[0] if k not in ("participant_id", "group")
         ]
@@ -671,19 +651,37 @@ def main() -> None:
     else:
         print("No latency CSVs found — skipping latency output.")
 
-    # ------------------------------------------------------------------
-    # Harmonization notes
-    # ------------------------------------------------------------------
     _write_harmonization_notes(
         experiment_dir=experiment_dir,
-        experiment=args.experiment,
+        experiment=experiment,
         participants=participants,
         group_map=group_map,
         combined_rows=combined_rows,
         qual_id_cols=qual_id_cols,
         latency_row_count=len(latency_rows),
     )
-    print(f"Wrote: {experiment_dir / f'{args.experiment}_harmonization_notes.md'}")
+    print(f"Wrote: {experiment_dir / f'{experiment}_harmonization_notes.md'}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--experiment", required=True, help="Experiment name, e.g. experiment_0")
+    parser.add_argument(
+        "--results-root",
+        default="evaluation/results",
+        help="Base directory for experiment results (default: evaluation/results)",
+    )
+    parser.add_argument(
+        "--env",
+        default=None,
+        help="Path to a KEY=VALUE env file with EVAL_DB_* credentials; enables "
+             "improved prompt_token estimation for agt_bro by querying the live DB",
+    )
+    args = parser.parse_args()
+    try:
+        run(args.experiment, results_root=args.results_root, env=args.env)
+    except (FileNotFoundError, RuntimeError) as exc:
+        sys.exit(f"Error: {exc}")
 
 
 # ---------------------------------------------------------------------------

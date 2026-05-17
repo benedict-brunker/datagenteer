@@ -231,6 +231,19 @@ def main(
     models = parse_project(dbt_project_path)
     print(f"dbt project parsed: {len(models)} model(s) found in {dbt_project_path}")
 
+    # Cache mart view names for use by downstream steps (analyze.py) without
+    # requiring a full dbt re-parse or DB query.
+    mart_views_cache = sorted(
+        info.postgres_name
+        for info in models.values()
+        if getattr(info, "sublayer", None) == "mart"
+    )
+    cache_dir = results_root / experiment / schema_prefix / "quant"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with open(cache_dir / "mart_views.json", "w") as _f:
+        json.dump({"mart_views": mart_views_cache}, _f, indent=2)
+    print(f"Mart views cached: {mart_views_cache}")
+
     qualef = _load_qualef_index()
 
     # Per-experiment check configuration

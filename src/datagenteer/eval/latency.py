@@ -14,6 +14,7 @@ import json
 from typing import Optional
 
 from psycopg2 import sql as psql
+from psycopg2.extensions import QueryCanceledError
 
 from .db import list_tables
 
@@ -44,9 +45,14 @@ def _explain_analyze(conn, schema: str, view: str) -> dict:
     }
 
 
-def measure_mart_latency(conn, schema: str, mart_views: list[str]) -> list[dict]:
+def measure_mart_latency(
+    conn, schema: str, mart_views: list[str], timeout_ms: int = 30_000
+) -> list[dict]:
     """
     Time each mart view. Runs twice; returns second measurement (warm cache).
+
+    A per-query statement_timeout of ``timeout_ms`` is set. If a query exceeds
+    it, ``execution_ms`` is recorded as 0 (view exists but is too slow to score).
 
     Returns one record per view:
         {schema, view, planning_ms, execution_ms, top_node, error}
@@ -62,6 +68,8 @@ def measure_mart_latency(conn, schema: str, mart_views: list[str]) -> list[dict]
             "error": None,
         }
         try:
+            with conn.cursor() as cur:
+                cur.execute(f"SET LOCAL statement_timeout = {timeout_ms}")
             for _ in range(2):
                 timing = _explain_analyze(conn, schema, view)
             record.update(timing)
@@ -71,6 +79,11 @@ def measure_mart_latency(conn, schema: str, mart_views: list[str]) -> list[dict]
                 f"exec={record['execution_ms']:.1f}ms "
                 f"top_node={record['top_node']}"
             )
+        except QueryCanceledError:
+            conn.rollback()
+            record["execution_ms"] = 0
+            record["error"] = f"timeout (>{timeout_ms}ms)"
+            print(f"  [latency] {schema}.{view}: TIMEOUT (>{timeout_ms}ms) — scored 0")
         except Exception as exc:
             conn.rollback()
             record["error"] = str(exc)
@@ -84,12 +97,17 @@ def collect_latency(
     models: dict,
     config,
     pipelines: list[str],
+    timeout_ms: int = 30_000,
 ) -> list[dict]:
     """
     Discover mart views for each pipeline and measure their latency.
 
     Cross-references dbt mart model definitions against tables that actually
-    exist in the database; skips mart models not yet materialised.
+    exist in the database.
+
+    Absent views (not yet materialised) are recorded with execution_ms = -1.
+    Views that exceed timeout_ms are recorded with execution_ms = 0.
+
     Records include a 'pipeline' key for cross-participant CSV aggregation.
     """
     all_records: list[dict] = []
@@ -108,14 +126,23 @@ def collect_latency(
         absent  = [v for v in mart_names if v not in existing]
 
         if absent:
-            print(f"\n[latency] {schema}: mart view(s) not in DB, skipping: {absent}")
-        if not present:
-            continue
+            print(f"\n[latency] {schema}: mart view(s) not in DB — recording as absent: {absent}")
+            for view in absent:
+                all_records.append({
+                    "pipeline": suffix,
+                    "schema": schema,
+                    "view": view,
+                    "planning_ms": None,
+                    "execution_ms": -1,
+                    "top_node": None,
+                    "error": "view not in database",
+                })
 
-        print(f"\n[latency] Measuring mart view latency in {schema}")
-        records = measure_mart_latency(conn, schema, present)
-        for r in records:
-            r["pipeline"] = suffix
-        all_records.extend(records)
+        if present:
+            print(f"\n[latency] Measuring mart view latency in {schema}")
+            records = measure_mart_latency(conn, schema, present, timeout_ms=timeout_ms)
+            for r in records:
+                r["pipeline"] = suffix
+            all_records.extend(records)
 
     return all_records

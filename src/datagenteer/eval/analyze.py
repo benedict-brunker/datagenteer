@@ -1,0 +1,520 @@
+"""
+analyze.py
+
+Full scoring and ranking pipeline for a completed experiment.
+
+Orchestrates the following steps in order:
+  1. Sync Excel workbook → per-participant qual CSVs  (update_from_qualeval)
+  2. Re-generate combined and latency CSVs            (harmonize_quant)
+  3. Load data and apply per-participant overrides
+  4. Compute normalized scores                         (_scoring)
+  5. Write final_rankings.csv and comprehensive_results.csv
+  6. Optionally generate figures                        (viz)
+
+Usage (from repo root):
+
+    poetry run python -m datagenteer.eval.analyze \\
+        --experiment experiment_0 \\
+        --dbt-project-path ~/DataScience/iLab/retail_dbt_agentic
+
+Optional flags:
+
+    --env PATH        Path to KEY=VALUE env file (default: eval.env at repo root)
+    --skip-sync       Skip steps 1 and 2 (use existing CSVs as-is)
+    --figures         Generate PNG figures into analysis/figures/
+    --dry-run         Print what would be written without writing anything
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import yaml
+
+_RESULTS_DIR = Path(__file__).resolve().parents[3] / "evaluation" / "results"
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+# ---------------------------------------------------------------------------
+# Config loading and validation
+# ---------------------------------------------------------------------------
+
+def _load_config(config_path: Path) -> dict:
+    with config_path.open() as f:
+        cfg = yaml.safe_load(f)
+    if cfg is None:
+        cfg = {}
+    return cfg
+
+
+def _resolve_question_map(
+    latency_df: pd.DataFrame,
+    config: dict,
+    view_col: str = "view",
+) -> dict[str, str]:
+    """
+    Build a view_name → question_id mapping.
+
+    Priority:
+      1. Explicit entries in config['view_question_map']
+      2. Auto-derived from the q<n> naming convention (view name matches ^q\\d+)
+
+    Views that match neither are left unmapped (scored but not labelled by question).
+    """
+    mapping: dict[str, str] = {}
+
+    # Auto-derive from q<n> naming convention
+    for view in latency_df[view_col].dropna().unique():
+        m = re.match(r"^q(\d+)", str(view))
+        if m:
+            mapping[view] = f"Q{int(m.group(1))}"
+
+    # Config overrides (and additions for non-standard names)
+    config_map = config.get("view_question_map") or {}
+    mapping.update(config_map)
+
+    return mapping
+
+
+def _load_mart_views(
+    participant_id: str,
+    experiment_dir: Path,
+    dbt_project_path: str | None,
+) -> list[str]:
+    """
+    Load cached mart view names for a participant, or re-parse the dbt project.
+
+    Cache location: <experiment>/<participant_id>/quant/mart_views.json
+    Falls back to dbt_parser if the cache is absent and dbt_project_path is provided.
+    """
+    cache_path = experiment_dir / participant_id / "quant" / "mart_views.json"
+    if cache_path.exists():
+        with cache_path.open() as f:
+            data = json.load(f)
+        return data.get("mart_views", [])
+
+    if dbt_project_path:
+        from .dbt_parser import parse_project
+        models = parse_project(dbt_project_path)
+        return sorted(
+            info.postgres_name
+            for info in models.values()
+            if getattr(info, "sublayer", None) == "mart"
+        )
+
+    return []
+
+
+# ---------------------------------------------------------------------------
+# Override application
+# ---------------------------------------------------------------------------
+
+def _apply_overrides(df: pd.DataFrame, overrides: dict) -> pd.DataFrame:
+    """Apply participant-level column overrides from config, logging each change."""
+    df = df.copy()
+    for participant_id, fields in overrides.items():
+        mask = df["participant_id"] == participant_id
+        if not mask.any():
+            print(f"  [overrides] WARNING: participant '{participant_id}' not found in combined CSV — skipped")
+            continue
+        for col, new_val in fields.items():
+            if col not in df.columns:
+                df[col] = None
+            old_val = df.loc[mask, col].iloc[0]
+            df.loc[mask, col] = new_val
+            print(f"  [overrides] {participant_id}.{col}: {old_val!r} → {new_val!r}")
+    return df
+
+
+# ---------------------------------------------------------------------------
+# Figure generation
+# ---------------------------------------------------------------------------
+
+def _generate_figures(
+    df_scored: pd.DataFrame,
+    df_comprehensive: pd.DataFrame,
+    latency_df: pd.DataFrame,
+    qual_merged_csv: Path | None,
+    figures_dir: Path,
+    dry_run: bool,
+) -> None:
+    """Generate standard analysis figures using viz.py helpers."""
+    from . import viz
+
+    figures_dir.mkdir(parents=True, exist_ok=True)
+
+    participant_labels = df_scored["participant_id"].tolist()
+
+    # 1. Latency normalized bar chart
+    try:
+        score_cols = [c for c in ["view_latency_norm", "build_latency_norm"] if c in df_scored.columns]
+        if score_cols:
+            bar_labels = {
+                "view_latency_norm": "View Latency",
+                "build_latency_norm": "Build Latency",
+            }
+            fig, _ = viz.normalized_score_bars(
+                df_scored,
+                score_cols=score_cols,
+                participant_col="participant_id",
+                participant_labels=participant_labels,
+                bar_labels=bar_labels,
+                title="Normalized Latency Scores",
+                ylim=(-1.5, max(2.0, df_scored[score_cols].max().max() * 1.1)),
+            )
+            if not dry_run:
+                fig.savefig(figures_dir / "latency_norm_barchart.png", dpi=150, bbox_inches="tight")
+            import matplotlib.pyplot as plt
+            plt.close(fig)
+            print(f"  Figure: latency_norm_barchart.png")
+    except Exception as exc:
+        print(f"  WARNING: latency_norm_barchart failed — {exc}", file=sys.stderr)
+
+    # 2. Raw costs bar chart (token + labour)
+    try:
+        cost_cols = [c for c in ["token_cost_usd", "labour_cost_usd"] if c in df_comprehensive.columns]
+        time_cols = [c for c in ["human_labour_s", "agent_duration_s"] if c in df_comprehensive.columns]
+        if len(cost_cols) == 2 and len(time_cols) == 2:
+            fig, _ = viz.resource_usage_bars(
+                df_comprehensive,
+                participant_col="participant_id",
+                token_cols=("token_cost_usd", "labour_cost_usd"),
+                time_cols=(time_cols[0], time_cols[1]),
+                participant_labels=participant_labels,
+                bar_labels={
+                    "token_cost_usd": "Token cost (USD)",
+                    "labour_cost_usd": "Labour cost (USD)",
+                    time_cols[0]: "Human time (s)",
+                    time_cols[1]: "Agent time (s)",
+                },
+                token_ylabel="Cost (USD)",
+                time_ylabel="Duration (s)",
+                title="Raw Costs by Participant",
+            )
+            if not dry_run:
+                fig.savefig(figures_dir / "raw_costs_barchart.png", dpi=150, bbox_inches="tight")
+            import matplotlib.pyplot as plt
+            plt.close(fig)
+            print(f"  Figure: raw_costs_barchart.png")
+    except Exception as exc:
+        print(f"  WARNING: raw_costs_barchart failed — {exc}", file=sys.stderr)
+
+    # 3–5. QualEF-based figures require the merged qual DataFrame
+    if qual_merged_csv is not None and qual_merged_csv.exists():
+        try:
+            df_qual = pd.read_csv(qual_merged_csv)
+
+            # Integrity heatmap
+            try:
+                integrity_clusters = ["Factual Integrity", "Dimensional Integrity", "Relational Integrity"]
+                df_int = df_qual[df_qual["Cluster"].isin(integrity_clusters)].copy()
+                if not df_int.empty:
+                    fig, _ = viz.penalty_heatmap(df_int, title="Schema Integrity Penalties")
+                    if not dry_run:
+                        fig.savefig(figures_dir / "integrity_heatmap.png", dpi=150, bbox_inches="tight")
+                    import matplotlib.pyplot as plt
+                    plt.close(fig)
+                    print(f"  Figure: integrity_heatmap.png")
+            except Exception as exc:
+                print(f"  WARNING: integrity_heatmap failed — {exc}", file=sys.stderr)
+
+            # Q5 heatmap
+            try:
+                df_q5 = df_qual[df_qual["Cluster"].str.contains("Q5", na=False)].copy()
+                if not df_q5.empty:
+                    fig, _ = viz.penalty_heatmap(df_q5, title="Q5 Penalties")
+                    if not dry_run:
+                        fig.savefig(figures_dir / "q5_hm.png", dpi=150, bbox_inches="tight")
+                    import matplotlib.pyplot as plt
+                    plt.close(fig)
+                    print(f"  Figure: q5_hm.png")
+            except Exception as exc:
+                print(f"  WARNING: q5_hm failed — {exc}", file=sys.stderr)
+
+            # Analytical view bar chart (Q1–Q4)
+            try:
+                fig, _ = viz.analytical_view_bars(df_qual, title="Analytical View Penalties (Q1–Q4)")
+                if not dry_run:
+                    fig.savefig(figures_dir / "analytic_view_barchart.png", dpi=150, bbox_inches="tight")
+                import matplotlib.pyplot as plt
+                plt.close(fig)
+                print(f"  Figure: analytic_view_barchart.png")
+            except Exception as exc:
+                print(f"  WARNING: analytic_view_barchart failed — {exc}", file=sys.stderr)
+
+        except Exception as exc:
+            print(f"  WARNING: could not load QualEvalMerged.csv for figures — {exc}", file=sys.stderr)
+    else:
+        print("  Skipping qual figures (QualEvalMerged.csv not found)")
+
+
+# ---------------------------------------------------------------------------
+# Main pipeline
+# ---------------------------------------------------------------------------
+
+def run(
+    experiment: str,
+    dbt_project_path: str | None = None,
+    env: str | None = None,
+    skip_sync: bool = False,
+    figures: bool = False,
+    dry_run: bool = False,
+    results_root: Path = _RESULTS_DIR,
+) -> None:
+    from . import _scoring, harmonize_quant, update_from_qualeval
+
+    experiment_dir = results_root / experiment
+    if not experiment_dir.is_dir():
+        raise FileNotFoundError(f"Experiment directory not found: {experiment_dir}")
+
+    # ------------------------------------------------------------------
+    # Step 0 — Pre-flight
+    # ------------------------------------------------------------------
+    config_path = experiment_dir / "analysis_config.yaml"
+    if not config_path.exists():
+        raise FileNotFoundError(
+            f"analysis_config.yaml not found at {config_path}. "
+            "Create one before running analyze."
+        )
+    config = _load_config(config_path)
+
+    excel_files = list(experiment_dir.glob("Exp*_QualEval.xlsx"))
+    if not excel_files and not skip_sync:
+        raise FileNotFoundError(f"No Exp*_QualEval.xlsx found in {experiment_dir}")
+
+    build_xlsx = experiment_dir / "dbt_build_latencies.xlsx"
+    has_build_data = build_xlsx.exists()
+    if not has_build_data:
+        print(f"WARNING: dbt_build_latencies.xlsx not found — build latency scoring skipped")
+
+    print(f"\n{'[DRY RUN] ' if dry_run else ''}Analyzing {experiment}")
+    print(f"Config  : {config_path.name}")
+    if excel_files:
+        print(f"Excel   : {excel_files[0].name}")
+    elif skip_sync:
+        print(f"Excel   : (skipped — --skip-sync)")
+
+    # ------------------------------------------------------------------
+    # Step 1 — Sync Excel → CSVs
+    # ------------------------------------------------------------------
+    if not skip_sync:
+        print("\n--- Step 1: Sync Excel → qual CSVs ---")
+        update_from_qualeval.run(experiment, dry_run=dry_run)
+    else:
+        print("\n[skip-sync] Skipping Excel sync and harmonize_quant re-run")
+
+    # ------------------------------------------------------------------
+    # Step 2 — Re-run harmonize_quant
+    # ------------------------------------------------------------------
+    if not skip_sync:
+        print("\n--- Step 2: Re-generate combined and latency CSVs ---")
+        harmonize_quant.run(experiment, results_root=results_root, env=env)
+
+    # ------------------------------------------------------------------
+    # Step 3 — Load data
+    # ------------------------------------------------------------------
+    print("\n--- Step 3: Load data ---")
+    combined_csv = experiment_dir / f"{experiment}_combined.csv"
+    if not combined_csv.exists():
+        raise FileNotFoundError(
+            f"combined CSV not found: {combined_csv}. "
+            "Run harmonize_quant first, or omit --skip-sync."
+        )
+    df = pd.read_csv(combined_csv)
+    print(f"  Combined: {len(df)} participants")
+
+    latency_csv = experiment_dir / f"{experiment}_latency.csv"
+    if not latency_csv.exists():
+        print("  WARNING: latency CSV not found — view latency scoring skipped")
+        df_latency = pd.DataFrame(columns=["participant_id", "view", "execution_ms"])
+    else:
+        df_latency = pd.read_csv(latency_csv)
+        print(f"  Latency : {len(df_latency)} rows")
+
+    df_build: pd.DataFrame | None = None
+    if has_build_data:
+        df_build = pd.read_excel(build_xlsx)
+        print(f"  Build   : {len(df_build)} rows")
+
+    # ------------------------------------------------------------------
+    # Step 4 — Load mart view mappings and resolve question map
+    # ------------------------------------------------------------------
+    print("\n--- Step 4: Resolve view → question mapping ---")
+    question_map = _resolve_question_map(df_latency, config)
+    unmapped = [v for v in df_latency["view"].dropna().unique() if v not in question_map]
+    if unmapped:
+        print(f"  Unmapped views (scored but not labelled): {unmapped}")
+    print(f"  Mapped  : {len(question_map)} view → question entries")
+
+    # ------------------------------------------------------------------
+    # Step 5 — Apply overrides
+    # ------------------------------------------------------------------
+    overrides = config.get("participant_overrides") or {}
+    if overrides:
+        print("\n--- Step 5: Apply participant overrides ---")
+        df = _apply_overrides(df, overrides)
+    else:
+        print("\n--- Step 5: No participant overrides configured ---")
+
+    # ------------------------------------------------------------------
+    # Step 5.5 — Derive human_labour_s if not already set by overrides
+    # ------------------------------------------------------------------
+    # For agent participants, human_labour_s is the time they spent supervising
+    # the agent (i.e. human_wait_s). For the human control, it's set explicitly
+    # via participant_overrides. Fill any remaining nulls with human_wait_s.
+    if "human_labour_s" not in df.columns:
+        df["human_labour_s"] = None
+    df["human_labour_s"] = df["human_labour_s"].combine_first(df.get("human_wait_s"))
+
+    # ------------------------------------------------------------------
+    # Step 6 — Compute scores
+    # ------------------------------------------------------------------
+    print("\n--- Step 6: Compute scores ---")
+
+    participants = df["participant_id"]
+
+    # Quality
+    qual_norm = _scoring.score_quality(df.set_index("participant_id")["qual_score"])
+    print(f"  Quality scores: {qual_norm.to_dict()}")
+
+    # View latency
+    baseline_cfg = config.get("view_latency_ms_baseline", "auto")
+    if df_latency.empty:
+        view_latency_norm = pd.Series(dtype=float, name="view_latency_norm")
+        lat_detail_df = pd.DataFrame()
+        print("  View latency: no data")
+    else:
+        view_latency_norm, lat_detail_df = _scoring.score_view_latency(
+            df_latency, question_map, baseline=baseline_cfg
+        )
+        print(f"  View latency scores: {view_latency_norm.to_dict()}")
+
+    # Build latency
+    build_baseline = float(config.get("build_latency_s_per_model_baseline", 0.25))
+    if df_build is not None:
+        build_latency_norm = _scoring.score_build_latency(df_build, build_baseline)
+        print(f"  Build latency scores: {build_latency_norm.to_dict()}")
+    else:
+        build_latency_norm = pd.Series(dtype=float, name="build_latency_norm")
+        print("  Build latency: no data")
+
+    # Cost
+    cost_baseline_cfg = config.get("cost_baseline_usd", "auto")
+    cost_norm, cost_detail_df = _scoring.score_cost(
+        df, baseline=cost_baseline_cfg
+    )
+    print(f"  Cost baseline used: ${cost_detail_df['cost_baseline_used'].iloc[0]:.4f}")
+    print(f"  Cost scores: {cost_norm.to_dict()}")
+
+    # Combine
+    df_scored = _scoring.combine_scores(
+        participants=df.set_index("participant_id").index,
+        quality=qual_norm,
+        view_latency=view_latency_norm,
+        build_latency=build_latency_norm,
+        cost=cost_norm,
+    )
+    df_scored = df_scored.reset_index()
+    df_scored.insert(1, "group", df.set_index("participant_id")["group"].reindex(df_scored["participant_id"]).values)
+    df_scored = df_scored.sort_values("combined_score", ascending=False).reset_index(drop=True)
+    print(f"\n  Final ranking:")
+    for _, row in df_scored.iterrows():
+        print(f"    {row['participant_id']:12s}  combined={row['combined_score']:.4f}")
+
+    # Build comprehensive results (all source + derived columns)
+    cost_cols_to_merge = cost_detail_df.set_index("participant_id")[
+        ["labour_cost_usd", "token_cost_usd", "total_cost_usd", "cost_baseline_used"]
+    ]
+    df_comprehensive = df.merge(
+        df_scored.drop(columns=["group"]), on="participant_id", how="left"
+    ).merge(
+        cost_cols_to_merge, on="participant_id", how="left"
+    )
+
+    # ------------------------------------------------------------------
+    # Step 7 — Write outputs
+    # ------------------------------------------------------------------
+    print("\n--- Step 7: Write outputs ---")
+
+    rankings_path = experiment_dir / "final_rankings.csv"
+    comprehensive_path = experiment_dir / f"{experiment}_comprehensive_results.csv"
+
+    if not dry_run:
+        df_scored.to_csv(rankings_path, index=False)
+        df_comprehensive.to_csv(comprehensive_path, index=False)
+        print(f"  Rankings     → {rankings_path}")
+        print(f"  Comprehensive→ {comprehensive_path}")
+    else:
+        print(f"  [dry-run] Would write: {rankings_path}")
+        print(f"  [dry-run] Would write: {comprehensive_path}")
+
+    # ------------------------------------------------------------------
+    # Step 8 — Figures
+    # ------------------------------------------------------------------
+    if figures:
+        print("\n--- Step 8: Generate figures ---")
+        figures_dir = experiment_dir / "analysis" / "figures"
+        qual_merged_csv = experiment_dir / "QualEvalMerged.csv"
+        _generate_figures(
+            df_scored=df_scored,
+            df_comprehensive=df_comprehensive,
+            latency_df=df_latency,
+            qual_merged_csv=qual_merged_csv,
+            figures_dir=figures_dir,
+            dry_run=dry_run,
+        )
+
+    print(f"\n{'[dry-run] ' if dry_run else ''}Done.")
+
+
+# ---------------------------------------------------------------------------
+# CLI entry point
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--experiment", required=True, help="Experiment name, e.g. experiment_0")
+    parser.add_argument(
+        "--dbt-project-path", default=None, metavar="PATH",
+        help="Path to participant's dbt project (used as fallback if mart_views.json cache is absent)",
+    )
+    parser.add_argument(
+        "--env", default=None, metavar="PATH",
+        help="Path to KEY=VALUE env file with EVAL_DB_* credentials (default: eval.env at repo root)",
+    )
+    parser.add_argument(
+        "--skip-sync", action="store_true",
+        help="Skip update_from_qualeval and harmonize_quant re-runs; use existing CSVs",
+    )
+    parser.add_argument("--figures", action="store_true", help="Generate PNG figures")
+    parser.add_argument("--dry-run", action="store_true", help="Print actions without writing files")
+    args = parser.parse_args()
+
+    env = args.env
+    if env is None:
+        default_env = _REPO_ROOT / "eval.env"
+        if default_env.exists():
+            env = str(default_env)
+
+    try:
+        run(
+            experiment=args.experiment,
+            dbt_project_path=args.dbt_project_path,
+            env=env,
+            skip_sync=args.skip_sync,
+            figures=args.figures,
+            dry_run=args.dry_run,
+        )
+    except (FileNotFoundError, RuntimeError) as exc:
+        sys.exit(f"Error: {exc}")
+
+
+if __name__ == "__main__":
+    main()

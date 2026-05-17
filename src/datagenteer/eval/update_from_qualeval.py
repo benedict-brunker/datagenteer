@@ -318,27 +318,15 @@ def _apply_sheet(
 # Entry point
 # ---------------------------------------------------------------------------
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Update qual CSVs from the human QualEval Excel workbook."
-    )
-    parser.add_argument(
-        "--experiment", required=True,
-        help="Experiment folder name, e.g. experiment_0",
-    )
-    parser.add_argument(
-        "--dry-run", action="store_true",
-        help="Print what would change without writing any files",
-    )
-    args = parser.parse_args()
-
-    experiment_dir = _RESULTS_DIR / args.experiment
+def run(experiment: str, dry_run: bool = False) -> None:
+    """Programmatic entry point — callable without argparse."""
+    experiment_dir = _RESULTS_DIR / experiment
     if not experiment_dir.is_dir():
-        sys.exit(f"Experiment directory not found: {experiment_dir}")
+        raise FileNotFoundError(f"Experiment directory not found: {experiment_dir}")
 
     excel_path = _find_excel(experiment_dir)
     print(f"Workbook : {excel_path.name}")
-    if args.dry_run:
+    if dry_run:
         print("Dry run  : no files will be written\n")
 
     wb = openpyxl.load_workbook(str(excel_path), data_only=True)
@@ -346,7 +334,6 @@ def main() -> None:
 
     any_processed = False
     for sheet_name in wb.sheetnames:
-        # Accept sheets named 'exp<N>_<workflow>'
         parts = sheet_name.split("_", 1)
         if len(parts) != 2 or not parts[0].startswith("exp"):
             continue
@@ -363,19 +350,38 @@ def main() -> None:
 
         sheet_rows = _read_sheet(wb[sheet_name])
         n_updated, n_added, n_id_fixed = _apply_sheet(
-            csv_path, sheet_rows, args.experiment, actual_prefix,
-            penalty_bands=penalty_bands, dry_run=args.dry_run,
+            csv_path, sheet_rows, experiment, actual_prefix,
+            penalty_bands=penalty_bands, dry_run=dry_run,
         )
 
         rel_csv = csv_path.relative_to(_RESULTS_DIR.parent.parent)
         print(f"  [{sheet_name}] → {rel_csv}")
-        tag = "would " if args.dry_run else ""
+        tag = "would " if dry_run else ""
         print(f"    {tag}update {n_updated} rows, {tag}add {n_added} rows"
               + (f", {tag}fix {n_id_fixed} failure_ids" if n_id_fixed else ""))
         any_processed = True
 
     if not any_processed:
         print("No matching sheets found in workbook.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Update qual CSVs from the human QualEval Excel workbook."
+    )
+    parser.add_argument(
+        "--experiment", required=True,
+        help="Experiment folder name, e.g. experiment_0",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Print what would change without writing any files",
+    )
+    args = parser.parse_args()
+    try:
+        run(args.experiment, dry_run=args.dry_run)
+    except FileNotFoundError as exc:
+        sys.exit(str(exc))
 
 
 if __name__ == "__main__":

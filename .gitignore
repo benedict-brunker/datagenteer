@@ -1,7 +1,8 @@
 # Repo copies included for reference
 retail_dbt_agentic/
 retail_dbt_robotic/ 
-iLab_Project6/
+iLab_Project6/ 
+.dbt_reference/
 
 # Large datasets 
 postgres_setup/data/

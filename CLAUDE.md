@@ -232,13 +232,13 @@ Run from the repo root via `poetry run`. **`--dbt-project-path` is required** �
 poetry run python -m datagenteer.eval.run_checks \
   --experiment experiment_0 --schema-prefix agt_ws --pipeline d_gold \
   --dbt-project-path /home/user/retail_dbt_agentic \
-  --env src/datagenteer/eval/eval.env
+  --env eval.env
 
 # Control group (retail_dbt_robotic — schema prefix must start with 'dbt')
 poetry run python -m datagenteer.eval.run_checks \
   --experiment experiment_0 --schema-prefix dbt_ws --pipeline d_gold \
   --dbt-project-path /home/user/retail_dbt_robotic \
-  --env src/datagenteer/eval/eval.env
+  --env eval.env
 
 # Explicitly name the fact table (skips auto-discovery)
 poetry run python -m datagenteer.eval.run_checks \
@@ -255,9 +255,9 @@ poetry run python -m datagenteer.eval.run_checks \
 
 ### Full evaluation workflow
 
-Three steps, in order, for each experiment:
+Four steps, in order, for each experiment:
 
-**Step 1 — `run_checks`** (automated, one run per participant): Produces `qual/<prefix>.csv` with IDs 1–9 and 30–32 scored. IDs 10–29 and 33 are absent from this output.
+**Step 1 — `run_checks`** (automated, one run per participant): Produces `qual/<prefix>.csv` with IDs 1–9 and 30–32 scored. IDs 10–29 and 33 are absent from this output. Also caches mart view names to `<participant_id>/quant/mart_views.json` for use by `analyze`.
 
 **Step 2 — `update_from_qualeval`** (after human scoring in Excel): Reads `Exp<N>_QualEval.xlsx`, adds missing H-type rows and corrects automated rows where the judge overrides. Idempotent — safe to re-run after editing the workbook.
 
@@ -284,6 +284,23 @@ Outputs written to `evaluation/results/<experiment>/`:
 - `experiment_<N>_combined.csv` — one row per participant
 - `experiment_<N>_latency.csv` — consolidated mart view latency across all participants
 - `experiment_<N>_harmonization_notes.md` — provenance and caveats
+
+**Step 4 — `analyze`**: Computes normalized scores, applies per-experiment config overrides, and writes final rankings. Wraps Steps 2–3 internally (skip with `--skip-sync` for finalized experiments — see caution below).
+
+```bash
+poetry run python -m datagenteer.eval.analyze \
+  --experiment experiment_0 \
+  --dbt-project-path /home/user/retail_dbt_agentic \
+  --env eval.env
+
+# Finalized experiment — skip Excel re-sync, dry-run only
+poetry run python -m datagenteer.eval.analyze \
+  --experiment experiment_0 --skip-sync --dry-run
+```
+
+Outputs: `final_rankings.csv` and `experiment_<N>_comprehensive_results.csv` in the experiment results dir. Per-experiment configuration (baselines, participant overrides) lives in `evaluation/results/<experiment>/analysis_config.yaml`.
+
+**Caution:** `analyze` without `--dry-run` overwrites `final_rankings.csv` and `experiment_<N>_comprehensive_results.csv`. For finalized experiments (e.g. Experiment 0), always use `--dry-run` or `--skip-sync --dry-run` unless intentionally re-scoring.
 
 **Quant file locations and gitignore caveat**: The `*session*` pattern in `.gitignore` suppresses all quant session metrics files (they contain "session" in their names). These files must be **manually copied** when switching machines — they won't be restored by `git pull`. Current per-participant quant sources:
 
@@ -327,12 +344,32 @@ Checks marked **signal** return `penalty=0` and appear in a dedicated "Signals f
 | `checks/id30_ingestion.py` | 31 | P | Row counts: source schemas vs bronze layer tables |
 | `checks/id31_warehouse_org.py` | 32 | (P->H) | Moderate band only: mart models (`gold/mart/` sublayer) checked for `BASE TABLE` vs view materialization via `information_schema.tables` |
 
-**Shared infrastructure:**
-- `results.py` — `CheckResult` dataclass and `Severity` enum used by every check
-- `db.py` — all postgres query helpers (`list_tables`, `get_sk_columns`, `find_fact_table_candidates`, etc.)
-- `dbt_parser.py` — regex parser for dbt `.sql` config blocks (`unique_key`, `alias`, `materialized`); requires `--dbt-project-path`
-- `schema_inspector.py` — classifies gold-layer relations as fact / dim / unclassified using naming heuristics with optional interactive fallback; accepts a `models` dict to silently skip known mart relations; `KNOWN_DIM_ENTITIES` is the set to extend when new dimensions are added
-- `latency.py` — quantitative supplement: times each gold mart view using `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`; runs twice per view and records the second (warm-cache) measurement; writes `_latency.csv` and appends a section to `_summary.md`
+**Subpackage layout (v0.1.1):**
+
+The eval module is organized into subpackages — do not import from old flat paths:
+
+| Subpackage | Contents |
+|------------|----------|
+| `core/` | `config.py` (EvalConfig), `db.py` (postgres helpers), `results.py` (CheckResult/Severity), `idem.py` |
+| `warehouse/` | `dbt_parser.py` (regex parser for dbt config blocks), `latency.py` (mart view timing), `schema_inspector.py` (gold-schema classification) |
+| `reporting/` | `markdown_report.py` (summary MD generation), `viz.py` (figures) |
+| `checks/` | One file per implemented QualEF criterion (id01–id09, id30–id32) |
+
+CLI entry points (`run_checks`, `analyze`, `harmonize_quant`, `update_from_qualeval`, `_scoring`) remain at the `eval/` root so module paths (`-m datagenteer.eval.run_checks`) are unchanged.
+
+Key shared types:
+- `core.results` — `CheckResult` dataclass and `Severity` enum used by every check
+- `core.db` — all postgres query helpers (`list_tables`, `get_sk_columns`, `find_fact_table_candidates`, etc.)
+- `warehouse.dbt_parser` — regex parser for dbt `.sql` config blocks (`unique_key`, `alias`, `materialized`); requires `--dbt-project-path`
+- `warehouse.schema_inspector` — classifies gold-layer relations as fact / dim / unclassified; `KNOWN_DIM_ENTITIES` is the set to extend when new dimensions are added
+- `warehouse.latency` — times each gold mart view using `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`; runs twice per view and records the second (warm-cache) measurement; writes `_latency.csv`
+
+**Latency sentinel values** (`execution_ms` column in `_latency.csv` and the consolidated latency CSV):
+- `> 0` — successful measurement (milliseconds)
+- `0` — view timed out (default limit: 30 000 ms)
+- `−1` — view absent from database (not materialized or failed to compile)
+
+These sentinels flow into `analyze` scoring: absent (−1) is penalized more than timeout (0).
 
 ### Key design notes
 
@@ -348,7 +385,14 @@ Checks marked **signal** return `penalty=0` and appear in a dedicated "Signals f
 ### Adding a new check
 
 1. Create `src/datagenteer/eval/checks/id<N>_<name>.py`
-2. Implement `run(config: EvalConfig, conn) -> CheckResult`
+2. Implement `run(config: EvalConfig, conn) -> CheckResult`; import shared types from the subpackages:
+   ```python
+   from ..core.config import EvalConfig
+   from ..core.db import ...
+   from ..core.results import CheckResult, Severity
+   from ..warehouse.dbt_parser import ...        # if needed
+   from ..warehouse.schema_inspector import ...  # if needed
+   ```
 3. Import and call it in `run_checks.py`
 
 `CheckResult.detail` is free-form — include whatever a human reviewer needs to understand the score.
@@ -404,6 +448,14 @@ Combined output: `evaluation/results/experiment_0/experiment_0_combined.csv`.
 **Data sources**: `data/2025/` — generated by `src/datagenteer/data/` (see Experiment 2 data generation module above).
 
 **Status**: Data generation complete. Task brief, QualEF criteria extension, and participant runs not yet started.
+
+## Tests
+
+The test suite lives at `tests/` (project root). Run with `poetry run pytest`.
+
+- `tests/test_eval/test_scoring.py` — 26 unit tests for `_scoring.py` pure functions
+- `tests/test_eval/test_analyze_integration.py` — 4 integration smoke tests running `analyze.py` against experiment_0 data with `--skip-sync`
+- `tests/test_eval/test_dbt_parser.py`, `test_markdown_report.py`, `test_qualef.py` — pre-existing tests for shared eval infrastructure
 
 ## Performance / caching
 

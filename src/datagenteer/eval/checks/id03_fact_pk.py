@@ -32,7 +32,7 @@ from ..db import (
     check_column_uniqueness, count_rows,
 )
 from ..dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
-from ..schema_inspector import classify_gold_schema
+from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
 from ..results import CheckResult, Severity
 
 
@@ -155,7 +155,7 @@ def run(
     results: list[FactPKResult] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]  # 'd' or 'n'
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         clf = classify_gold_schema(
             conn, schema, pipeline,

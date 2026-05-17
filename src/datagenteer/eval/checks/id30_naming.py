@@ -21,7 +21,7 @@ from typing import Optional
 
 from ..config import EvalConfig
 from ..db import list_tables
-from ..schema_inspector import classify_gold_schema
+from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
 from ..results import CheckResult, Severity
 
 
@@ -52,7 +52,7 @@ def run(
     schema_detail: list[dict] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         all_tables = list_tables(conn, schema)
 

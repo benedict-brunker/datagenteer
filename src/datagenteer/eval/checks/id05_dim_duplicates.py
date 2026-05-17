@@ -24,7 +24,7 @@ from typing import Optional
 
 from ..config import EvalConfig
 from ..db import get_columns
-from ..schema_inspector import classify_gold_schema
+from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
 from ..checks.id04_dim_grain import _detect_scd2
 from ..results import CheckResult, Severity
 
@@ -97,7 +97,7 @@ def run(
     schema_detail: list[dict] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         clf = classify_gold_schema(
             conn, schema, pipeline,

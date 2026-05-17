@@ -1,0 +1,27 @@
+Field    Type    Description
+loyalty_card_sk    Integer    Surrogate primary key
+loyalty_card_id    String    Business key, formatted LC-000001
+customer_sk    Integer    FK → dim_customers.customer_sk
+campaign_sk    Integer    FK → dim_campaign.campaign_sk — the campaign that triggered the card
+sales_sk    Integer    FK → fact_sales.sales_sk — the specific sale that generated the card
+salesperson_sk    Integer    FK → dim_salespersons.salesperson_sk — salesperson who made the qualifying sale
+issue_date    Date    Date the card was issued (0–14 days after the qualifying sale)
+expiry_date    Date    Date the card expires (issue + 1, 2, or 3 years, capped at 2024-12-31)
+points_balance    Integer    Current points balance at snapshot time (0–50,000)
+tier    String    Final tier: Bronze, Silver, Gold, Platinum
+card_change    String / null    Whether the initial tier was adjusted: Upgrade, Downgrade, or null
+status    String    Card status: Active (90%), Inactive (4%), Expired (4%), Suspended (2%)
+Table 2: loyalty_card_events (new)
+Primary Key: event_sk
+
+Foreign Key: loyalty_card_sk → loyalty_cards_normalised.loyalty_card_sk
+
+Field    Type    Description
+event_sk    Integer    Surrogate primary key
+loyalty_card_sk    Integer    FK → parent card
+event_date    Date    Date the event occurred (always between issue_date and expiry_date, ≥30 days after issue)
+event_type    String    Upgrade, Downgrade, Reactivation, Suspension
+tier_before    String    Tier the card held before this event
+tier_after    String    Tier the card held after this event (equals tier_before for non-tier events)
+points_delta    Integer    Points added (+) or removed (−) at this event
+Relationship note: one card → zero or many events. The first event on any card with card_change set is always consistent with that flag — tier_before/tier_after reconstruct what the card looked like before the change recorded in the parent table.

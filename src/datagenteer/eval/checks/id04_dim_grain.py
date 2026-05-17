@@ -26,7 +26,7 @@ from typing import Optional
 
 from ..config import EvalConfig
 from ..db import get_pk_columns, get_sk_columns, check_column_uniqueness, get_columns
-from ..schema_inspector import classify_gold_schema
+from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
 from ..results import CheckResult, Severity
 
 _SCD2_PAIRS = [('valid_from', 'valid_to'), ('effective_from', 'effective_to')]
@@ -145,7 +145,7 @@ def run(
     schema_detail: list[dict] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         clf = classify_gold_schema(
             conn, schema, pipeline,

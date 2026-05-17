@@ -31,7 +31,7 @@ from typing import Optional
 from ..config import EvalConfig
 from ..db import get_pk_columns, get_sk_columns, check_column_uniqueness
 from ..dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
-from ..schema_inspector import classify_gold_schema
+from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
 from ..results import CheckResult, Severity
 
 
@@ -141,7 +141,7 @@ def run(
     schema_detail: list[dict] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         clf = classify_gold_schema(
             conn, schema, pipeline,

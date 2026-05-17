@@ -25,6 +25,7 @@ from typing import Optional
 from ..config import EvalConfig
 from ..db import get_relation_types
 from ..dbt_parser import ModelInfo
+from ..schema_inspector import pipeline_for_suffix
 from ..results import CheckResult, Severity
 
 
@@ -57,7 +58,7 @@ def run(
     schema_detail: list[dict] = []
 
     for suffix in target_pipelines:
-        pipeline_char = suffix[0]   # 'd' or 'n'
+        pipeline_char = pipeline_for_suffix(suffix)
         gold_schema = config.schema(suffix)
 
         mart_models: list[ModelInfo] = [

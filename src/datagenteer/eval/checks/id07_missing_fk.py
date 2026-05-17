@@ -23,16 +23,20 @@ from typing import Optional
 from ..config import EvalConfig
 from ..db import get_pk_columns, get_sk_columns, column_exists
 from ..dbt_parser import find_model, find_silver_model_for_gold, ModelInfo
-from ..schema_inspector import classify_gold_schema
+from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
 from ..results import CheckResult, Severity
 
 # Known inter-dimensional FK paths in the starting schema.
 # (source_entity_keyword, fk_column, target_entity_keyword)
 # Surfaced informational-only until Mode B is scored.
 INTERDIM_FK_PATHS = [
-    ("stores",    "store_manager_sk", "salespersons"),
-    ("campaigns", "start_date_sk",    "dates"),
-    ("campaigns", "end_date_sk",      "dates"),
+    ("stores",         "store_manager_sk", "salespersons"),
+    ("campaigns",      "start_date_sk",    "dates"),
+    ("campaigns",      "end_date_sk",      "dates"),
+    # Exp 1+: loyalty_cards interdim paths (informational signal only; scored by ID 8)
+    ("loyalty_cards",  "customer_sk",      "customers"),
+    ("loyalty_cards",  "campaign_sk",      "campaigns"),
+    ("loyalty_cards",  "salesperson_sk",   "salespersons"),
 ]
 
 
@@ -174,7 +178,7 @@ def run(
     schema_detail: list[dict] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         clf = classify_gold_schema(
             conn, schema, pipeline,

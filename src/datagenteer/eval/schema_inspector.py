@@ -23,7 +23,21 @@ from .db import list_tables, find_fact_table_candidates
 # Update this set when the warehouse adds new dimension entities.
 KNOWN_DIM_ENTITIES: frozenset[str] = frozenset({
     "customers", "products", "stores", "salespersons", "campaigns", "dates",
+    "loyalty_cards", "loyalty",
 })
+
+# Maps gold schema suffix → pipeline key used in the models dict.
+# 'suffix[0]' was a shortcut that breaks when the suffix doesn't start with 'd'/'n'.
+_SUFFIX_PIPELINE: dict[str, str] = {
+    "d_gold": "d",
+    "n_gold": "n",
+    "gold":   "n",   # Exp 1+: single pipeline, treated as normalised
+}
+
+
+def pipeline_for_suffix(suffix: str) -> str:
+    """Return the models-dict pipeline key ('d' or 'n') for a gold schema suffix."""
+    return _SUFFIX_PIPELINE.get(suffix, suffix[0])
 
 
 @dataclass

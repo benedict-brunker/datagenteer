@@ -38,11 +38,12 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import load_config
-from .db import get_connection, list_tables
-from .results import CheckResult, Severity
-from .dbt_parser import parse_project
-from . import markdown_report, latency
+from .core.config import load_config
+from .core.db import get_connection, list_tables
+from .core.results import CheckResult, Severity
+from .warehouse.dbt_parser import parse_project
+from .reporting import markdown_report
+from .warehouse import latency
 from .checks import (
     id01_fact_grain,
     id02_duplicates,

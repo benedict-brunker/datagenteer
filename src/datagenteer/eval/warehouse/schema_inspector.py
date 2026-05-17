@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from .db import list_tables, find_fact_table_candidates
+from ..core.db import list_tables, find_fact_table_candidates
 
 # Update this set when the warehouse adds new dimension entities.
 KNOWN_DIM_ENTITIES: frozenset[str] = frozenset({

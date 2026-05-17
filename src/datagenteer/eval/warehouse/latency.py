@@ -16,7 +16,7 @@ from typing import Optional
 from psycopg2 import sql as psql
 from psycopg2.extensions import QueryCanceledError
 
-from .db import list_tables
+from ..core.db import list_tables
 
 
 def _mart_postgres_names(models: dict, pipeline: str) -> frozenset[str]:

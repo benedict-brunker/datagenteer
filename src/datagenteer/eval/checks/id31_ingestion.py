@@ -23,9 +23,9 @@ Key design notes:
 from __future__ import annotations
 from dataclasses import dataclass
 
-from ..config import EvalConfig
-from ..db import table_exists, count_rows
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import table_exists, count_rows
+from ..core.results import CheckResult, Severity
 
 
 # (source_schema, source_table, bronze_schema_suffix, bronze_table_alias)

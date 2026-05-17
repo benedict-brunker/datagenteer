@@ -101,7 +101,7 @@ def _load_mart_views(
         return data.get("mart_views", [])
 
     if dbt_project_path:
-        from .dbt_parser import parse_project
+        from .warehouse.dbt_parser import parse_project
         models = parse_project(dbt_project_path)
         return sorted(
             info.postgres_name
@@ -146,7 +146,7 @@ def _generate_figures(
     dry_run: bool,
 ) -> None:
     """Generate standard analysis figures using viz.py helpers."""
-    from . import viz
+    from .reporting import viz
 
     figures_dir.mkdir(parents=True, exist_ok=True)
 

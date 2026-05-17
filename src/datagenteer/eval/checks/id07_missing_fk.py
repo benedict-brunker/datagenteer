@@ -20,11 +20,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import get_pk_columns, get_sk_columns, column_exists
-from ..dbt_parser import find_model, find_silver_model_for_gold, ModelInfo
-from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import get_pk_columns, get_sk_columns, column_exists
+from ..warehouse.dbt_parser import find_model, find_silver_model_for_gold, ModelInfo
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 # Known inter-dimensional FK paths in the starting schema.
 # (source_entity_keyword, fk_column, target_entity_keyword)
@@ -121,7 +121,7 @@ def _resolve_fact_own_pk(
 
 
 def _check_interdim(conn, schema: str, dim_tables: list[str]) -> list[InterdimPath]:
-    from ..db import get_columns
+    from ..core.db import get_columns
     results = []
     for src_entity, fk_col, tgt_entity in INTERDIM_FK_PATHS:
         src_table = _find_table_for_entity(src_entity, dim_tables)

@@ -26,14 +26,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import (
+from ..core.config import EvalConfig
+from ..core.db import (
     table_exists, get_pk_columns, get_sk_columns,
     check_column_uniqueness, count_rows,
 )
-from ..dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
-from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
-from ..results import CheckResult, Severity
+from ..warehouse.dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 
 @dataclass
@@ -84,7 +84,7 @@ def _resolve_candidate(
     if pk_cols:
         candidate = pk_cols[0]
     elif dbt_uk and models is not None:
-        from ..dbt_parser import find_model
+        from ..warehouse.dbt_parser import find_model
         info = find_model(models, pipeline, 'gold', table)
         if info and isinstance(info.unique_key, str):
             candidate = info.unique_key

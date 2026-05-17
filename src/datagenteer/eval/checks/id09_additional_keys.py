@@ -32,10 +32,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import column_exists, list_tables, get_columns
-from ..schema_inspector import classify_gold_schema, KNOWN_DIM_ENTITIES
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import column_exists, list_tables, get_columns
+from ..warehouse.schema_inspector import classify_gold_schema, KNOWN_DIM_ENTITIES
+from ..core.results import CheckResult, Severity
 
 # Entities with known _id columns.  Update when new entities are added.
 # Key = entity keyword (matches KNOWN_DIM_ENTITIES), value = _id column name.
@@ -232,5 +232,5 @@ def run(
 
 
 def _table_present(conn, schema: str, table: str) -> bool:
-    from ..db import table_exists
+    from ..core.db import table_exists
     return table_exists(conn, schema, table)

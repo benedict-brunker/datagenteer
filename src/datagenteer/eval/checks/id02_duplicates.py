@@ -39,9 +39,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import table_exists, find_fact_table_candidates, get_pk_columns
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import table_exists, find_fact_table_candidates, get_pk_columns
+from ..core.results import CheckResult, Severity
 
 
 @dataclass

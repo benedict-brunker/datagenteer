@@ -21,11 +21,11 @@ evaluator should verify the inferred column is actually the intended PK.
 from __future__ import annotations
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import get_pk_columns, get_sk_columns, get_columns, count_rows
-from ..dbt_parser import find_model
-from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import get_pk_columns, get_sk_columns, get_columns, count_rows
+from ..warehouse.dbt_parser import find_model
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 _SCD2_PAIRS = [('valid_from', 'valid_to'), ('effective_from', 'effective_to')]
 

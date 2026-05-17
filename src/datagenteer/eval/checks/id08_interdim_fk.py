@@ -25,16 +25,16 @@ Pass custom paths via the `interdim_paths` argument to run().
 from __future__ import annotations
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import (
+from ..core.config import EvalConfig
+from ..core.db import (
     column_exists,
     column_unique_nonnull,
     get_column_types,
     referential_integrity_pct,
     join_row_delta,
 )
-from ..schema_inspector import classify_gold_schema, pipeline_for_suffix
-from ..results import CheckResult, Severity
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 
 _DATE_TYPES = frozenset({

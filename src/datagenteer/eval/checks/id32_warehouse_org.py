@@ -22,11 +22,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import get_relation_types
-from ..dbt_parser import ModelInfo
-from ..schema_inspector import pipeline_for_suffix
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import get_relation_types
+from ..warehouse.dbt_parser import ModelInfo
+from ..warehouse.schema_inspector import pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 
 @dataclass

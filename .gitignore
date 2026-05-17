@@ -57,3 +57,6 @@ outputs/logs/
 
 # Scrapbooks 
 loyalty_cards.ipynb
+
+# Local configs 
+CLAUDE.md

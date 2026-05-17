@@ -54,3 +54,6 @@ outputs/logs/
 
 # Temp 
 ~$*
+
+# Scrapbooks 
+loyalty_cards.ipynb

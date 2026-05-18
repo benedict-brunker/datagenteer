@@ -71,6 +71,8 @@ Order the output by total amount spent, from most to least.
 Which stores have the lowest loyalty card capture rates for the most recent completed quarter,
 compared with the previous quarter?
 
+Define the capture rate as the number of sales made with a loyalty card, or that triggered the creation of a new loyalty card, divided by the total number of sales. 
+
 For each store, provide:
 
 * The total number of sales transactions in the previous quarter

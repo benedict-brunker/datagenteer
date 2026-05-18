@@ -1,6 +1,6 @@
 # `datagenteer.data` — synthetic data generation
 
-Generates the source data used in Experiment 1 (SCD tracking). Run all commands from the **repo root**.
+Generates the source data used in Experiment 2 (SCD tracking). Run all commands from the **repo root**.
 
 ---
 

@@ -11,6 +11,7 @@ postgres_setup/data/
 *session*
 *.log
 
+
 *Zone.Identifier
 
 # Virtual environments
@@ -58,6 +59,7 @@ outputs/logs/
 
 # Scrapbooks 
 loyalty_cards.ipynb
+scrapbook.ipynb
 
 # Local configs 
 CLAUDE.md

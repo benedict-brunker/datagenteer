@@ -251,9 +251,11 @@ def main(
     if experiment == "experiment_1":
         ingestion_map = id31_ingestion.EXP1_SOURCE_BRONZE_MAP
         interdim_paths = id08_interdim_fk.EXP1_INTERDIM_PATHS
+        bronze_aliases = id09_additional_keys.EXP1_BRONZE_TABLE_ALIASES
     else:
         ingestion_map = None    # id31 uses SOURCE_BRONZE_MAP default
         interdim_paths = None   # id08 uses DEFAULT_INTERDIM_PATHS
+        bronze_aliases = None   # id09 uses BRONZE_TABLE_ALIASES default
 
     with get_connection(config) as conn:
         # Pre-flight: detect empty gold schemas before running individual checks.
@@ -303,7 +305,8 @@ def main(
                                 interdim_paths=interdim_paths,
                                 fact_table_overrides=fact_overrides))
             results.append(_run(id09_additional_keys.run, config, conn,
-                                pipelines=target_gold_pipelines))
+                                pipelines=target_gold_pipelines,
+                                bronze_aliases=bronze_aliases))
             results.append(_run(id32_warehouse_org.run, config, conn,
                                 models=models, pipelines=target_gold_pipelines))
 

@@ -162,25 +162,28 @@ def run(
             fact_table_override=overrides.get(suffix),
         )
 
-        if clf.fact_table is None:
+        fact_tables_to_check = (
+            ([clf.fact_table] if clf.fact_table else []) + clf.secondary_fact_tables
+        )
+        if not fact_tables_to_check:
             results.append(FactPKResult(schema=schema, table='<not found>', found=False))
             continue
 
-        table = clf.fact_table
-        candidate, functional, dbt_uk, silver_uk, silver_model_name, pg_constraint = (
-            _resolve_candidate(conn, schema, table, models, pipeline)
-        )
-        results.append(FactPKResult(
-            schema=schema,
-            table=table,
-            found=True,
-            functional_pk=functional,
-            functional_pk_column=candidate,
-            dbt_unique_key=dbt_uk,
-            silver_unique_key=silver_uk,
-            silver_model=silver_model_name,
-            postgres_constraint=pg_constraint,
-        ))
+        for table in fact_tables_to_check:
+            candidate, functional, dbt_uk, silver_uk, silver_model_name, pg_constraint = (
+                _resolve_candidate(conn, schema, table, models, pipeline)
+            )
+            results.append(FactPKResult(
+                schema=schema,
+                table=table,
+                found=True,
+                functional_pk=functional,
+                functional_pk_column=candidate,
+                dbt_unique_key=dbt_uk,
+                silver_unique_key=silver_uk,
+                silver_model=silver_model_name,
+                postgres_constraint=pg_constraint,
+            ))
 
     worst_severity = Severity.NONE
     worst_penalty = 0

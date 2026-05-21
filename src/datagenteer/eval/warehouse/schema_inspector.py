@@ -45,6 +45,7 @@ class GoldClassification:
     schema: str
     pipeline: str                  # 'd' or 'n'
     fact_table: Optional[str]
+    secondary_fact_tables: list[str]   # event-grain facts (name contains "event")
     dim_tables: list[str]
     unclassified: list[str]
     warnings: list[str] = field(default_factory=list)
@@ -106,13 +107,18 @@ def classify_gold_schema(
 
     # Classify remaining relations.
     mart_names = _mart_postgres_names(models, pipeline) if models else frozenset()
+    secondary_facts: list[str] = []
     dims: list[str] = []
     unclassified: list[str] = []
 
     for table in all_tables:
         if table == fact_table:
             continue
-        if _is_dim(table):
+        if "event" in table.lower():
+            # Event tables are always facts in dimensional modelling; classify
+            # them as secondary fact tables rather than dims or unclassified.
+            secondary_facts.append(table)
+        elif _is_dim(table):
             dims.append(table)
         elif table in mart_names:
             pass  # mart view — correctly placed, handled by ID 27
@@ -128,6 +134,12 @@ def classify_gold_schema(
         else:
             unclassified.append(table)
 
+    if secondary_facts:
+        warnings.append(
+            f"Secondary fact tables detected in {schema}: {secondary_facts}. "
+            "These are evaluated for duplicates and PK integrity alongside the primary fact table."
+        )
+
     if unclassified:
         warnings.append(
             f"Unclassified relations in {schema}: {unclassified}. "
@@ -138,6 +150,7 @@ def classify_gold_schema(
         schema=schema,
         pipeline=pipeline,
         fact_table=fact_table,
+        secondary_fact_tables=sorted(secondary_facts),
         dim_tables=sorted(dims),
         unclassified=sorted(unclassified),
         warnings=warnings,

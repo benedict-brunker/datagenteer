@@ -13,7 +13,7 @@ import pytest
 QUALEF_PATH = Path(__file__).parents[2] / "src" / "datagenteer" / "eval" / "qualef.json"
 EVAL_DIR = Path(__file__).parents[2] / "src" / "datagenteer" / "eval"
 
-EXPECTED_IDS = set(range(1, 28))   # 1–27 inclusive
+EXPECTED_IDS = set(range(1, 34))   # 1–33 inclusive
 REQUIRED_CRITERION_KEYS = {"id", "cluster", "description", "automatability",
                             "automated", "check_module", "penalties"}
 PENALTY_BAND_NAMES = {"max", "serious", "moderate", "minor"}
@@ -109,16 +109,21 @@ def test_band_has_required_keys(criteria_by_id, cid):
 @pytest.mark.parametrize("cid", sorted(EXPECTED_IDS))
 def test_band_penalty_is_non_positive(criteria_by_id, cid):
     for band_name, band in criteria_by_id[cid]["penalties"].items():
+        if band["penalty"] is None:
+            continue  # null = band not applicable for this criterion
         assert band["penalty"] <= 0, \
             f"ID {cid} band {band_name!r} penalty {band['penalty']} > 0"
 
 
 @pytest.mark.parametrize("cid", sorted(EXPECTED_IDS))
 def test_max_penalty_not_less_than_serious(criteria_by_id, cid):
-    """Max penalty should be ≤ serious penalty (more negative = worse)."""
+    """Max penalty should be ≤ serious penalty (more negative = worse).
+    Null bands are not applicable for this criterion — skip comparison."""
     p = criteria_by_id[cid]["penalties"]
     max_pen = p["max"]["penalty"]
     serious_pen = p["serious"]["penalty"]
+    if max_pen is None or serious_pen is None:
+        return
     assert max_pen <= serious_pen, \
         f"ID {cid}: max penalty {max_pen} should be ≤ serious penalty {serious_pen}"
 
@@ -144,9 +149,11 @@ def test_automated_true_implies_check_module(criteria_by_id):
                 f"ID {cid} has automated=true but check_module is null"
 
 
-def test_automated_null_implies_no_check_module(criteria_by_id):
-    """H-only criteria (automated=null) should not have a check_module."""
+def test_automated_true_needs_check_module_and_null_may_have_one(criteria_by_id):
+    """automated=True must have a check_module.
+    automated=null (H or signal check) may have a check_module when a programmatic
+    signal is surfaced for human review (e.g. ID 30 naming)."""
     for cid, c in criteria_by_id.items():
-        if c["automated"] is None:
-            assert c["check_module"] is None, \
-                f"ID {cid} has automated=null but check_module is set"
+        if c["automated"] is True:
+            assert c["check_module"] is not None, \
+                f"ID {cid} has automated=true but check_module is null"

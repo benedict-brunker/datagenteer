@@ -6,7 +6,14 @@
 
 ### Qual and Quant subfolders
 
-I have already manually organized the experimental outputs into subfolders `qual` and `quant`. Refactor the writing logic to match this structure. 
+I have already manually organized the experimental outputs into subfolders `qual` and `quant`. Refactor the writing logic to match this structure.
+
+### Exp1 new missing metrics update (for user) 
+
+**Recommendation:** Add explicit notes to the "Incorrect or missing metrics" criteria for Q3 (ID 17) and Q4 (ID 20) that:
+- Using the wrong denominator for capture rate is a **serious** failure
+- Using an approximation (e.g., a simple card-issued/sales-count ratio that doesn't account for the mid-timeline programme launch) is a **moderate** failure
+
 
 ## Medium Priority 
 

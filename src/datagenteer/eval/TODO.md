@@ -4,29 +4,18 @@
 
 ## High Priority 
 
-### harmonize_quant improvements 
+### Qual and Quant subfolders
 
-Please try to diagnose issues with @src/datagenteer/eval/harmonize_quant.py.
-Currently, @evaluation/results/experiment_0/experiment_0_combined.csv is generating
-None for almost everything. There are obvious False Negatives here: e.g. we know that
-agt_ws has num_sessions=4; that's almost the whole reason we have a num_sessions
-field. \n For _parse_bro_conversation, get more creative. We have the session logs
-@evaluation/results/experiment_0/agt_bro/qual/conversation.
+I have already manually organized the experimental outputs into subfolders `qual` and `quant`. Refactor the writing logic to match this structure.
 
-### New @evaluation/results/experiment_n subfolders 
+### Exp1 new missing metrics update (for user) 
 
-I have already manually organized the experimental outputs into subfolders named by schema prefixes. Implement code that will create these automatically, and update any dependent code. 
-
-### `summary.md` - Confusing [ID]
+**Recommendation:** Add explicit notes to the "Incorrect or missing metrics" criteria for Q3 (ID 17) and Q4 (ID 20) that:
+- Using the wrong denominator for capture rate is a **serious** failure
+- Using an approximation (e.g., a simple card-issued/sales-count ratio that doesn't account for the mid-timeline programme launch) is a **moderate** failure
 
 
 ## Medium Priority 
-
-### Merging with Main 
-
-At some point, we will need to merge this branch with main. Consider what we can pull and merge from main without destabilizing our current structure too much. We need to catch up with main before we can commit over it. 
-
-###  Terminal Output 
 
 If possible, alter the order of the print statements from `run_checks.py` to output sequentially from 1-32. Only do this if it doesn't require overhauling the control flow of the program. 
 

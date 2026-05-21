@@ -60,12 +60,25 @@ def _parse_config(block: str) -> dict:
 
 
 def _layer_info(sql_path: Path, models_root: Path) -> tuple[str, str, Optional[str]]:
-    """Derive (pipeline, layer, sublayer) from a model file's path."""
+    """Derive (pipeline, layer, sublayer) from a model file's path.
+
+    Supports two directory layouts:
+      Old (Exp 0): models/<pipeline_dir>/<layer>[/<sublayer>]/<file>.sql
+        where pipeline_dir is 'normalized' or 'denormalized'.
+      New (Exp 1+): models/<layer>[/<sublayer>]/<file>.sql
+        no pipeline prefix; single normalised pipeline.
+    """
     parts = sql_path.relative_to(models_root).parts
-    # parts: (pipeline_dir, layer_dir[, sublayer_dir], filename.sql)
-    pipeline = 'd' if parts[0] == 'denormalized' else 'n'
-    layer = parts[1] if len(parts) > 1 else 'unknown'
-    sublayer = parts[2] if len(parts) == 4 else None
+    if parts[0] in ('normalized', 'denormalized'):
+        # Old four-part structure
+        pipeline = 'd' if parts[0] == 'denormalized' else 'n'
+        layer = parts[1] if len(parts) > 1 else 'unknown'
+        sublayer = parts[2] if len(parts) == 4 else None
+    else:
+        # New three-part structure (no pipeline prefix)
+        pipeline = 'n'
+        layer = parts[0]
+        sublayer = parts[1] if len(parts) == 3 else None
     return pipeline, layer, sublayer
 
 

@@ -92,16 +92,19 @@ create table if not exists normalized_star.dim_salespersons (
 	--		IDs refactored for consistency 
 	-- 		AND more than 9,999 unique salespersons come to be employed 
 	
-	salesperson_name TEXT, 
-	-- Note: formatting is inconsistent with dim_customers, which separates first_name and last_name fields 
-	-- 		Would a fully normalized (3NF silver) schema just have its own "people" dimension? 
-	-- 		E.g. if "John Norris" were both a salesperson and a customer ... 
-	-- 			Should he have an entry in dim_people, linked to IDs in both dim_salespersons and dim_customers? 
-	
-	salesperson_role TEXT 
-	-- Note: 3NF might have a separate table for this dimension? 
-	-- 	Because e.g. what if we want to add attributes that are role-specific rather than salesperson specific? 
-); 
+	salesperson_name TEXT,
+	-- Note: formatting is inconsistent with dim_customers, which separates first_name and last_name fields
+	-- 		Would a fully normalized (3NF silver) schema just have its own "people" dimension?
+	-- 		E.g. if "John Norris" were both a salesperson and a customer ...
+	-- 			Should he have an entry in dim_people, linked to IDs in both dim_salespersons and dim_customers?
+
+	salesperson_role TEXT,
+	-- Note: 3NF might have a separate table for this dimension?
+	-- 	Because e.g. what if we want to add attributes that are role-specific rather than salesperson specific?
+
+	store_sk TEXT
+	-- Home store for this salesperson; agents should cast to INTEGER and add FK constraint downstream
+);
 -- Note: this table seems to refer only to employees who directly transact sales 
 -- 	So if the data were to grow to include employees more broadly, it might have to be refactored or at least renamed to dim_employees e.g. 
 

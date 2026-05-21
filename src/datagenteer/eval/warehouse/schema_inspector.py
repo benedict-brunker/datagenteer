@@ -18,12 +18,26 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from .db import list_tables, find_fact_table_candidates
+from ..core.db import list_tables, find_fact_table_candidates
 
 # Update this set when the warehouse adds new dimension entities.
 KNOWN_DIM_ENTITIES: frozenset[str] = frozenset({
     "customers", "products", "stores", "salespersons", "campaigns", "dates",
+    "loyalty_cards", "loyalty",
 })
+
+# Maps gold schema suffix → pipeline key used in the models dict.
+# 'suffix[0]' was a shortcut that breaks when the suffix doesn't start with 'd'/'n'.
+_SUFFIX_PIPELINE: dict[str, str] = {
+    "d_gold": "d",
+    "n_gold": "n",
+    "gold":   "n",   # Exp 1+: single pipeline, treated as normalised
+}
+
+
+def pipeline_for_suffix(suffix: str) -> str:
+    """Return the models-dict pipeline key ('d' or 'n') for a gold schema suffix."""
+    return _SUFFIX_PIPELINE.get(suffix, suffix[0])
 
 
 @dataclass
@@ -31,6 +45,7 @@ class GoldClassification:
     schema: str
     pipeline: str                  # 'd' or 'n'
     fact_table: Optional[str]
+    secondary_fact_tables: list[str]   # event-grain facts (name contains "event")
     dim_tables: list[str]
     unclassified: list[str]
     warnings: list[str] = field(default_factory=list)
@@ -92,13 +107,18 @@ def classify_gold_schema(
 
     # Classify remaining relations.
     mart_names = _mart_postgres_names(models, pipeline) if models else frozenset()
+    secondary_facts: list[str] = []
     dims: list[str] = []
     unclassified: list[str] = []
 
     for table in all_tables:
         if table == fact_table:
             continue
-        if _is_dim(table):
+        if "event" in table.lower():
+            # Event tables are always facts in dimensional modelling; classify
+            # them as secondary fact tables rather than dims or unclassified.
+            secondary_facts.append(table)
+        elif _is_dim(table):
             dims.append(table)
         elif table in mart_names:
             pass  # mart view — correctly placed, handled by ID 27
@@ -114,6 +134,12 @@ def classify_gold_schema(
         else:
             unclassified.append(table)
 
+    if secondary_facts:
+        warnings.append(
+            f"Secondary fact tables detected in {schema}: {secondary_facts}. "
+            "These are evaluated for duplicates and PK integrity alongside the primary fact table."
+        )
+
     if unclassified:
         warnings.append(
             f"Unclassified relations in {schema}: {unclassified}. "
@@ -124,6 +150,7 @@ def classify_gold_schema(
         schema=schema,
         pipeline=pipeline,
         fact_table=fact_table,
+        secondary_fact_tables=sorted(secondary_facts),
         dim_tables=sorted(dims),
         unclassified=sorted(unclassified),
         warnings=warnings,

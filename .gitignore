@@ -1,7 +1,8 @@
 # Repo copies included for reference
 retail_dbt_agentic/
 retail_dbt_robotic/ 
-iLab_Project6/
+iLab_Project6/ 
+.dbt_reference/
 
 # Large datasets 
 postgres_setup/data/
@@ -9,6 +10,7 @@ postgres_setup/data/
 # Large logs 
 *session*
 *.log
+
 
 *Zone.Identifier
 
@@ -36,7 +38,6 @@ __pycache__/
 .pypirc
 poetry.toml
 .claude
-CLAUDE.md
 
 # Data
 /data/
@@ -55,3 +56,10 @@ outputs/logs/
 
 # Temp 
 ~$*
+
+# Scrapbooks 
+loyalty_cards.ipynb
+scrapbook.ipynb
+
+# Local configs 
+CLAUDE.md

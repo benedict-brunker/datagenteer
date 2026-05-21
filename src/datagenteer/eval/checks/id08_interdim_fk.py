@@ -25,16 +25,16 @@ Pass custom paths via the `interdim_paths` argument to run().
 from __future__ import annotations
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import (
+from ..core.config import EvalConfig
+from ..core.db import (
     column_exists,
     column_unique_nonnull,
     get_column_types,
     referential_integrity_pct,
     join_row_delta,
 )
-from ..schema_inspector import classify_gold_schema
-from ..results import CheckResult, Severity
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 
 _DATE_TYPES = frozenset({
@@ -63,6 +63,29 @@ DEFAULT_INTERDIM_PATHS: list[dict] = [
         "fk_column":     "end_date_sk",
         "target_entity": "dates",
         "target_pk":     "date_sk",
+    },
+]
+
+# Experiment 1+: adds loyalty_cards → customers/campaigns/salespersons paths.
+# loyalty_cards.sales_sk is intentionally excluded — it references a fact table.
+EXP1_INTERDIM_PATHS: list[dict] = DEFAULT_INTERDIM_PATHS + [
+    {
+        "source_entity": "loyalty_cards",
+        "fk_column":     "customer_sk",
+        "target_entity": "customers",
+        "target_pk":     "customer_sk",
+    },
+    {
+        "source_entity": "loyalty_cards",
+        "fk_column":     "campaign_sk",
+        "target_entity": "campaigns",
+        "target_pk":     "campaign_sk",
+    },
+    {
+        "source_entity": "loyalty_cards",
+        "fk_column":     "salesperson_sk",
+        "target_entity": "salespersons",
+        "target_pk":     "salesperson_sk",
     },
 ]
 
@@ -195,7 +218,7 @@ def run(
     all_path_results: list[dict] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         clf = classify_gold_schema(
             conn, schema, pipeline,

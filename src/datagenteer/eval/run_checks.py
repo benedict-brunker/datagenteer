@@ -38,11 +38,12 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import load_config
-from .db import get_connection, list_tables
-from .results import CheckResult, Severity
-from .dbt_parser import parse_project
-from . import markdown_report, latency
+from .core.config import load_config
+from .core.db import get_connection, list_tables
+from .core.results import CheckResult, Severity
+from .warehouse.dbt_parser import parse_project
+from .reporting import markdown_report
+from .warehouse import latency
 from .checks import (
     id01_fact_grain,
     id02_duplicates,
@@ -69,6 +70,14 @@ _GOLD_CHECK_IDS = [2, 3, 4, 5, 6, 7, 8, 9]
 _REPO_PREFIX_RULES: dict[str, str] = {
     "retail_dbt_agentic": "agt",
     "retail_dbt_robotic":  "dbt",
+}
+
+# Default gold pipeline suffixes per experiment.
+# Experiment 0 uses separate n_gold/d_gold pipelines; Experiment 1+ uses a
+# single unified gold schema (no n_/d_ prefix).
+_EXPERIMENT_GOLD_PIPELINES: dict[str, list[str]] = {
+    "experiment_0": ["d_gold", "n_gold"],
+    "experiment_1": ["gold"],
 }
 
 
@@ -196,6 +205,7 @@ def main(
     pipeline: str | None = None,
     fact_table_d_gold: str | None = None,
     fact_table_n_gold: str | None = None,
+    fact_table_gold: str | None = None,
     dbt_project_path: str | None = None,
     results_root: Path = Path("evaluation/results"),
     prompt_user: bool = False,
@@ -204,13 +214,16 @@ def main(
     config.dev_schema_prefix = schema_prefix
     config.dbt_project_path = dbt_project_path
 
-    pipelines = [pipeline] if pipeline else None
+    default_gold_pipelines = _EXPERIMENT_GOLD_PIPELINES.get(experiment, ["d_gold", "n_gold"])
+    target_gold_pipelines = [pipeline] if pipeline else default_gold_pipelines
 
     fact_overrides: dict[str, str] = {}
     if fact_table_d_gold:
         fact_overrides["d_gold"] = fact_table_d_gold
     if fact_table_n_gold:
         fact_overrides["n_gold"] = fact_table_n_gold
+    if fact_table_gold:
+        fact_overrides["gold"] = fact_table_gold
     fact_overrides = fact_overrides or None
 
     if not dbt_project_path:
@@ -219,8 +232,30 @@ def main(
     models = parse_project(dbt_project_path)
     print(f"dbt project parsed: {len(models)} model(s) found in {dbt_project_path}")
 
+    # Cache mart view names for use by downstream steps (analyze.py) without
+    # requiring a full dbt re-parse or DB query.
+    mart_views_cache = sorted(
+        info.postgres_name
+        for info in models.values()
+        if getattr(info, "sublayer", None) == "mart"
+    )
+    cache_dir = results_root / experiment / schema_prefix / "quant"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with open(cache_dir / "mart_views.json", "w") as _f:
+        json.dump({"mart_views": mart_views_cache}, _f, indent=2)
+    print(f"Mart views cached: {mart_views_cache}")
+
     qualef = _load_qualef_index()
-    target_gold_pipelines = [pipeline] if pipeline else ["d_gold", "n_gold"]
+
+    # Per-experiment check configuration
+    if experiment == "experiment_1":
+        ingestion_map = id31_ingestion.EXP1_SOURCE_BRONZE_MAP
+        interdim_paths = id08_interdim_fk.EXP1_INTERDIM_PATHS
+        bronze_aliases = id09_additional_keys.EXP1_BRONZE_TABLE_ALIASES
+    else:
+        ingestion_map = None    # id31 uses SOURCE_BRONZE_MAP default
+        interdim_paths = None   # id08 uses DEFAULT_INTERDIM_PATHS
+        bronze_aliases = None   # id09 uses BRONZE_TABLE_ALIASES default
 
     with get_connection(config) as conn:
         # Pre-flight: detect empty gold schemas before running individual checks.
@@ -244,7 +279,8 @@ def main(
 
         results: list[CheckResult] = []
         latency_records: list[dict] = []
-        results.append(_run(id31_ingestion.run, config, conn))
+        results.append(_run(id31_ingestion.run, config, conn,
+                            source_bronze_map=ingestion_map))
 
         if all_gold_empty:
             for cid in _GOLD_CHECK_IDS:
@@ -253,29 +289,32 @@ def main(
                 results.append(r)
         else:
             results.append(_run(id02_duplicates.run, config, conn,
-                                pipelines=pipelines, fact_table_overrides=fact_overrides))
+                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id03_fact_pk.run, config, conn, models=models,
-                                pipelines=pipelines, fact_table_overrides=fact_overrides))
+                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id04_dim_grain.run, config, conn, models=models,
-                                pipelines=pipelines, fact_table_overrides=fact_overrides))
+                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id05_dim_duplicates.run, config, conn, models=models,
-                                pipelines=pipelines, fact_table_overrides=fact_overrides))
+                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id06_dim_pk.run, config, conn, models=models,
-                                pipelines=pipelines, fact_table_overrides=fact_overrides))
+                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id07_missing_fk.run, config, conn, models=models,
-                                pipelines=pipelines, fact_table_overrides=fact_overrides))
+                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
             results.append(_run(id08_interdim_fk.run, config, conn,
-                                pipelines=pipelines, fact_table_overrides=fact_overrides))
+                                pipelines=target_gold_pipelines,
+                                interdim_paths=interdim_paths,
+                                fact_table_overrides=fact_overrides))
             results.append(_run(id09_additional_keys.run, config, conn,
-                                pipelines=pipelines))
+                                pipelines=target_gold_pipelines,
+                                bronze_aliases=bronze_aliases))
             results.append(_run(id32_warehouse_org.run, config, conn,
-                                models=models, pipelines=pipelines))
+                                models=models, pipelines=target_gold_pipelines))
 
         # Signal checks always run regardless of gold schema state.
         results.append(_run(id01_fact_grain.run, config, conn, models=models,
-                            pipelines=pipelines, fact_table_overrides=fact_overrides))
+                            pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
         results.append(_run(id30_naming.run, config, conn,
-                            models=models, pipelines=pipelines))
+                            models=models, pipelines=target_gold_pipelines))
 
         latency_records = latency.collect_latency(
             conn, models, config, target_gold_pipelines,
@@ -308,8 +347,8 @@ if __name__ == "__main__":
     )
     parser.add_argument("--env", default=".env", help="Path to .env file")
     parser.add_argument(
-        "--pipeline", choices=["d_gold", "n_gold"], default=None,
-        help="Restrict checks to one pipeline (default: both)",
+        "--pipeline", choices=["d_gold", "n_gold", "gold"], default=None,
+        help="Restrict checks to one pipeline (default: experiment-appropriate default)",
     )
     parser.add_argument(
         "--fact-table-d-gold", default=None, metavar="TABLE",
@@ -318,6 +357,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--fact-table-n-gold", default=None, metavar="TABLE",
         help="Postgres name of the normalized fact table (skips auto-discovery)",
+    )
+    parser.add_argument(
+        "--fact-table-gold", default=None, metavar="TABLE",
+        help="Postgres name of the unified gold fact table — Experiment 1+ (skips auto-discovery)",
     )
     parser.add_argument(
         "--dbt-project-path", required=True, metavar="PATH",
@@ -337,6 +380,7 @@ if __name__ == "__main__":
         pipeline=args.pipeline,
         fact_table_d_gold=args.fact_table_d_gold,
         fact_table_n_gold=args.fact_table_n_gold,
+        fact_table_gold=args.fact_table_gold,
         dbt_project_path=args.dbt_project_path,
         prompt_user=args.prompt_user,
     )

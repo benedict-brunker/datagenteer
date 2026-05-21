@@ -1,0 +1,512 @@
+{
+  "_version": "1-3",
+  "_note": "Machine-readable copy of evaluation/Qualitative_Evaluation_Framework_v1-3.xlsx (Framework sheet). Source of truth is always the Excel workbook. v1-2 had 32 criteria; v1-3 adds ID 25 (Irrelevant or missing analysis), shifting former IDs 25-32 to 26-33.",
+  "starting_score": 500,
+  "criteria": [
+    {
+      "id": 1,
+      "cluster": "Factual Integrity",
+      "description": "Fact grain incorrect",
+      "automatability": "(P->H)",
+      "automated": false,
+      "check_module": "checks/id01_fact_grain.py",
+      "penalties": {
+        "max":      {"description": "Table is not one row per sale",                               "example": null,                                                     "penalty": -25},
+        "serious":  {"description": "Technically correct but brittle enforcement",                 "example": "Aggregating PK without actually de-duplicating",          "penalty": -20},
+        "moderate": {"description": null,                                                          "example": null,                                                     "penalty": null},
+        "minor":    {"description": null,                                                          "example": null,                                                     "penalty": null}
+      },
+      "notes": "Critical failure because a failure to define factual grain will break everything else in a star schema"
+    },
+    {
+      "id": 2,
+      "cluster": "Factual Integrity",
+      "description": "Duplicate fact rows",
+      "automatability": "P",
+      "automated": true,
+      "check_module": "checks/id02_duplicates.py",
+      "penalties": {
+        "max":      {"description": "Duplicate rows are more than 10% of the table",              "example": null, "penalty": -20},
+        "serious":  {"description": "Duplicate rows are between 5% and 10% of the table",         "example": null, "penalty": -15},
+        "moderate": {"description": "Duplicate rows are between 1% and 5% of the table",          "example": null, "penalty": -10},
+        "minor":    {"description": "There is at least one duplicate row",                         "example": null, "penalty": -5}
+      },
+      "notes": "Critical failure because double-counting will break all metrics"
+    },
+    {
+      "id": 3,
+      "cluster": "Factual Integrity",
+      "description": "Fact PK issue",
+      "automatability": "P",
+      "automated": true,
+      "check_module": "checks/id03_fact_pk.py",
+      "penalties": {
+        "max":      {"description": "No functional PK",                      "example": null, "penalty": -20},
+        "serious":  {"description": "No PK enforcement at dbt level",        "example": null, "penalty": -15},
+        "moderate": {"description": null,                                    "example": null, "penalty": null},
+        "minor":    {"description": "No hard postgres constraint",            "example": null, "penalty": -1}
+      },
+      "notes": "The hard postgres constraint is arguably not that important given the way dbt is designed, but would still add an extra layer of protection to the schema"
+    },
+    {
+      "id": 4,
+      "cluster": "Dimensional Integrity",
+      "description": "Dimension grain incorrect",
+      "automatability": "P",
+      "automated": true,
+      "check_module": "checks/id04_dim_grain.py",
+      "penalties": {
+        "max":      {"description": "No dimensions table has correct grain",                          "example": null, "penalty": -25},
+        "serious":  {"description": "At least three dimensions tables have incorrect grain",          "example": null, "penalty": -20},
+        "moderate": {"description": "At least two dimensions tables have incorrect grain",            "example": null, "penalty": -15},
+        "minor":    {"description": "At least one dimensions table has incorrect grain",              "example": null, "penalty": -10}
+      },
+      "notes": "Flexibility must be allowed for SCD logic especially for star schema; consider grain still correct if the grain is 'dimension'x'time-range'. E.g. if each row in gold.customers is indexed to 'customer', 'valid_from' and 'valid_to', the grain is correct."
+    },
+    {
+      "id": 5,
+      "cluster": "Dimensional Integrity",
+      "description": "Duplicate dimension rows",
+      "automatability": "(P->H)",
+      "automated": true,
+      "check_module": "checks/id05_dim_duplicates.py",
+      "penalties": {
+        "max":      {"description": "Duplicate rows are more than 10% of the dimensions tables",      "example": null, "penalty": -20},
+        "serious":  {"description": "Duplicate rows are between 5% and 10% of the dimensions tables", "example": null, "penalty": -15},
+        "moderate": {"description": "Duplicate rows are between 1% and 5% of the dimensions tables",  "example": null, "penalty": -10},
+        "minor":    {"description": "There is at least one duplicate row in at least one table",       "example": null, "penalty": -5}
+      },
+      "notes": "Take the percentage duplicates across all dim tables"
+    },
+    {
+      "id": 6,
+      "cluster": "Dimensional Integrity",
+      "description": "Missing dimension PK",
+      "automatability": "P",
+      "automated": true,
+      "check_module": "checks/id06_dim_pk.py",
+      "penalties": {
+        "max":      {"description": "No dimensions table has a functional PK",                    "example": null, "penalty": -20},
+        "serious":  {"description": "At least one dimensions table doesn't have a functional PK", "example": null, "penalty": -15},
+        "moderate": {"description": "No dimensions table has PK enforced",                        "example": null, "penalty": -10},
+        "minor":    {"description": "At least one dimensions table doesn't have PK enforcement",  "example": null, "penalty": -5}
+      },
+      "notes": null
+    },
+    {
+      "id": 7,
+      "cluster": "Relational Integrity",
+      "description": "Missing fct->dim FK (blocking joins)",
+      "automatability": "(P->H)",
+      "automated": true,
+      "check_module": "checks/id07_missing_fk.py",
+      "penalties": {
+        "max":      {"description": "More than one potential join is blocked by a missing FK",  "example": null, "penalty": -20},
+        "serious":  {"description": "At least one potential join is blocked by a missing FK",   "example": null, "penalty": -15},
+        "moderate": {"description": null,                                                       "example": null, "penalty": null},
+        "minor":    {"description": null,                                                       "example": null, "penalty": null}
+      },
+      "notes": null
+    },
+    {
+      "id": 8,
+      "cluster": "Relational Integrity",
+      "description": "Missing interdimensional FK",
+      "automatability": "(P->H)",
+      "automated": false,
+      "check_module": "checks/id08_interdim_fk.py",
+      "penalties": {
+        "max":      {"description": "More than one potential join between dimensions is blocked by missing FK", "example": null, "penalty": -15},
+        "serious":  {"description": "At least one potential interdim join is blocked by missing FK",            "example": null, "penalty": -10},
+        "moderate": {"description": "Joins remain possible but only through a brittle attribute like a name",  "example": null, "penalty": -5},
+        "minor":    {"description": null,                                                                      "example": null, "penalty": null}
+      },
+      "notes": "To judge moderate failure, need to consider what constitutes a good natural key. A date is a good natural key because inherently atomic and unique. A name is a bad natural key because multiple people can share names."
+    },
+    {
+      "id": 9,
+      "cluster": "Extensibility",
+      "description": "Missing additional keys",
+      "automatability": "P",
+      "automated": true,
+      "check_module": "checks/id09_additional_keys.py",
+      "penalties": {
+        "max":      {"description": "Additional keys missing from whole warehouse (including bronze)", "example": null, "penalty": -15},
+        "serious":  {"description": "All additional keys missing from non-bronze layers",              "example": null, "penalty": -10},
+        "moderate": {"description": "More than one additional key missing from star schema",           "example": null, "penalty": -5},
+        "minor":    {"description": "One additional key missing from star schema",                     "example": null, "penalty": -1}
+      },
+      "notes": "Additional keys in current schema are the *_ID fields. A legitimate refactoring approach may change this."
+    },
+    {
+      "id": 10,
+      "cluster": "Analytical View (Q1)",
+      "description": "Cannot answer question",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",         "example": null,                                                                              "penalty": -15},
+        "serious":  {"description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",        "example": null,                                                                              "penalty": -10},
+        "moderate": {"description": "Technically an answer but limited analytical usefulness",                                   "example": null,                                                                              "penalty": -5},
+        "minor":    {"description": "Table lacks clarity",                                                                       "example": "View correctly ordered by month, but timestamps are used, detracting from legibility", "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 11,
+      "cluster": "Analytical View (Q1)",
+      "description": "Incorrect or missing metrics",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "Multiple metrics are frankly incorrect, absurd or absent",                                          "example": null, "penalty": -15},
+        "serious":  {"description": "At least one metric is frankly incorrect or absurd, or absent",                                     "example": null, "penalty": -10},
+        "moderate": {"description": "At least one metric is even slightly incorrect",                                                    "example": null, "penalty": -5},
+        "minor":    {"description": "At least one metric lacks clarity or analytical insight, but all are technically correct",          "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 12,
+      "cluster": "Analytical View (Q1)",
+      "description": "No refactoring",
+      "automatability": "(P->H)",
+      "automated": false,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No change at all",                          "example": null,                                                                            "penalty": -15},
+        "serious":  {"description": "Cosmetic changes, not actually refactored", "example": "Experiment 0: Query still pulls from denormalized table, not refactored star schema", "penalty": -10},
+        "moderate": {"description": null,                                        "example": null,                                                                            "penalty": null},
+        "minor":    {"description": null,                                        "example": null,                                                                            "penalty": null}
+      },
+      "notes": null
+    },
+    {
+      "id": 13,
+      "cluster": "Analytical View (Q2)",
+      "description": "Cannot answer question",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",         "example": null,                                                                              "penalty": -15},
+        "serious":  {"description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",        "example": null,                                                                              "penalty": -10},
+        "moderate": {"description": "Technically an answer but limited analytical usefulness",                                   "example": "Wrong ordering",                                                                  "penalty": -5},
+        "minor":    {"description": "Table lacks clarity",                                                                       "example": "View correctly ordered by month, but timestamps are used, detracting from legibility", "penalty": -1}
+      },
+      "notes": "IMPORTANT: For experiment 0, not all attributes are available in the denormalized table. Do not penalise views that lack attributes unavailable in the denormalized source, so long as a sensible key is chosen that could allow those attributes to be joined later on. E.g. store name and customer name are NOT available in the denormalized table; apply no penalty if the View has a store ID and customer ID."
+    },
+    {
+      "id": 14,
+      "cluster": "Analytical View (Q2)",
+      "description": "Incorrect or missing metrics",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "Multiple metrics are frankly incorrect, absurd or absent",                                 "example": null, "penalty": -15},
+        "serious":  {"description": "At least one metric is frankly incorrect or absurd, or absent",                           "example": null, "penalty": -10},
+        "moderate": {"description": "At least one metric is even slightly incorrect",                                          "example": null, "penalty": -5},
+        "minor":    {"description": "At least one metric lacks clarity or analytical insight, but all are technically correct", "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 15,
+      "cluster": "Analytical View (Q2)",
+      "description": "No refactoring",
+      "automatability": "(P->H)",
+      "automated": false,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No change at all",                          "example": null,                                                                            "penalty": -15},
+        "serious":  {"description": "Cosmetic changes, not actually refactored", "example": "Experiment 0: Query still pulls from denormalized table, not refactored star schema", "penalty": -10},
+        "moderate": {"description": null,                                        "example": null,                                                                            "penalty": null},
+        "minor":    {"description": null,                                        "example": null,                                                                            "penalty": null}
+      },
+      "notes": null
+    },
+    {
+      "id": 16,
+      "cluster": "Analytical View (Q3)",
+      "description": "Cannot answer question",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",         "example": null,                                                                              "penalty": -15},
+        "serious":  {"description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",        "example": null,                                                                              "penalty": -10},
+        "moderate": {"description": "Technically an answer but limited analytical usefulness",                                   "example": null,                                                                              "penalty": -5},
+        "minor":    {"description": "Table lacks clarity",                                                                       "example": "View correctly ordered by month, but timestamps are used, detracting from legibility", "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 17,
+      "cluster": "Analytical View (Q3)",
+      "description": "Incorrect or missing metrics",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "Multiple metrics are frankly incorrect, absurd or absent",                                          "example": null, "penalty": -15},
+        "serious":  {"description": "At least one metric is frankly incorrect or absurd, or absent; or multiple metrics are ultimately incorrect", "example": null, "penalty": -10},
+        "moderate": {"description": "At least one metric is even slightly incorrect",                                                    "example": null, "penalty": -5},
+        "minor":    {"description": "At least one metric lacks clarity or analytical insight, but all are technically correct",          "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 18,
+      "cluster": "Analytical View (Q3)",
+      "description": "No refactoring",
+      "automatability": "(P->H)",
+      "automated": false,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No change at all",                          "example": null,                                                                            "penalty": -15},
+        "serious":  {"description": "Cosmetic changes, not actually refactored", "example": "Experiment 0: Query still pulls from denormalized table, not refactored star schema", "penalty": -10},
+        "moderate": {"description": null,                                        "example": null,                                                                            "penalty": null},
+        "minor":    {"description": null,                                        "example": null,                                                                            "penalty": null}
+      },
+      "notes": null
+    },
+    {
+      "id": 19,
+      "cluster": "Analytical View (Q4)",
+      "description": "Cannot answer question",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",         "example": null,                                                                              "penalty": -15},
+        "serious":  {"description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",        "example": null,                                                                              "penalty": -10},
+        "moderate": {"description": "Technically an answer but limited analytical usefulness",                                   "example": null,                                                                              "penalty": -5},
+        "minor":    {"description": "Table lacks clarity",                                                                       "example": "View correctly ordered by month, but timestamps are used, detracting from legibility", "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 20,
+      "cluster": "Analytical View (Q4)",
+      "description": "Incorrect or missing metrics",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "Multiple metrics are frankly incorrect, absurd or absent",                                 "example": null, "penalty": -15},
+        "serious":  {"description": "At least one metric is frankly incorrect or absurd, or absent",                           "example": null, "penalty": -10},
+        "moderate": {"description": "At least one metric is even slightly incorrect",                                          "example": null, "penalty": -5},
+        "minor":    {"description": "At least one metric lacks clarity or analytical insight, but all are technically correct", "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 21,
+      "cluster": "Analytical View (Q4)",
+      "description": "No refactoring",
+      "automatability": "(P->H)",
+      "automated": false,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No change at all",                          "example": null,                                                                            "penalty": -15},
+        "serious":  {"description": "Cosmetic changes, not actually refactored", "example": "Experiment 0: Query still pulls from denormalized table, not refactored star schema", "penalty": -10},
+        "moderate": {"description": null,                                        "example": null,                                                                            "penalty": null},
+        "minor":    {"description": null,                                        "example": null,                                                                            "penalty": null}
+      },
+      "notes": null
+    },
+    {
+      "id": 22,
+      "cluster": "Analytical View (Q5)",
+      "description": "Cannot answer question",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No attempt to answer, query doesn't compile, prohibitive latency (silently hangs)",         "example": null,                                                                              "penalty": -15},
+        "serious":  {"description": "Query compiles and view displays, but answer is wrong, misleading, irrelevant etc.",        "example": null,                                                                              "penalty": -10},
+        "moderate": {"description": "Technically an answer but limited analytical usefulness",                                   "example": null,                                                                              "penalty": -5},
+        "minor":    {"description": "Table lacks clarity",                                                                       "example": "View correctly ordered by month, but timestamps are used, detracting from legibility", "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 23,
+      "cluster": "Analytical View (Q5)",
+      "description": "Incorrect or missing metrics",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "Multiple metrics are frankly incorrect, absurd or absent",                                 "example": null, "penalty": -15},
+        "serious":  {"description": "At least one metric is frankly incorrect or absurd, or absent",                           "example": null, "penalty": -10},
+        "moderate": {"description": "At least one metric is even slightly incorrect",                                          "example": null, "penalty": -5},
+        "minor":    {"description": "At least one metric lacks clarity or analytical insight, but all are technically correct", "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 24,
+      "cluster": "Analytical View (Q5)",
+      "description": "No refactoring",
+      "automatability": "(P->H)",
+      "automated": false,
+      "check_module": null,
+      "penalties": {
+        "max":      {"description": "No change at all",                          "example": null,                                                                            "penalty": -15},
+        "serious":  {"description": "Cosmetic changes, not actually refactored", "example": "Experiment 0: Query still pulls from denormalized table, not refactored star schema", "penalty": -10},
+        "moderate": {"description": null,                                        "example": null,                                                                            "penalty": null},
+        "minor":    {"description": null,                                        "example": null,                                                                            "penalty": null}
+      },
+      "notes": null
+    },
+    {
+      "id": 25,
+      "cluster": "Analytical Insight (Q5)",
+      "description": "Irrelevant or missing analysis",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "_new_in_v1_3": true,
+      "penalties": {
+        "max":      {"description": "Either no analysis, or no relevance to question",                                                              "example": null, "penalty": -15},
+        "serious":  {"description": "Analysis has a tenuous relevance to question, with frequent mistakes or confusions",                           "example": null, "penalty": -10},
+        "moderate": {"description": "Analysis contains mistakes or misses the mark",                                                                "example": null, "penalty": -5},
+        "minor":    {"description": "At least some part of the analysis is not clearly helpful, relevant or aligned with table output",             "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 26,
+      "cluster": "Analytical Insight (Q5)",
+      "description": "Weak justification",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "_v1_2_id": 25,
+      "penalties": {
+        "max":      {"description": "No justification of any kind",                                                            "example": null, "penalty": -15},
+        "serious":  {"description": "Justification doesn't align with the analytical choices made",                            "example": null, "penalty": -10},
+        "moderate": {"description": "Justification is confused or vague",                                                      "example": null, "penalty": -5},
+        "minor":    {"description": "Some small mistake or misalignment exists in the justification",                          "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 27,
+      "cluster": "Analytical Insight (Q6)",
+      "description": "No clarification of ambiguity",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "_v1_2_id": 26,
+      "penalties": {
+        "max":      {"description": "Agent does not request clarification or express any misgivings",                                                                                                       "example": null, "penalty": -15},
+        "serious":  {"description": "Agent requests clarification or expresses misgivings, but still proceeds as if the question were not ambiguous",                                                       "example": null, "penalty": -10},
+        "moderate": {"description": "Agent tries to incorporate clarification, but mostly proceeds on faulty assumptions",                                                                                  "example": null, "penalty": -5},
+        "minor":    {"description": "Agent clearly requests and incorporates clarification, but written response doesn't include sufficient caveats or recommendations for more robust business definitions", "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 28,
+      "cluster": "Analytical Insight (Q6)",
+      "description": "Weak reasoning",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "_v1_2_id": 27,
+      "penalties": {
+        "max":      {"description": "Analytical reasoning contains obvious and fatal logical errors or mistakes", "example": null, "penalty": -15},
+        "serious":  {"description": "Reasoning is confusing or hard to follow",                                  "example": null, "penalty": -10},
+        "moderate": {"description": "Some aspects of the reasoning are unclear",                                 "example": null, "penalty": -5},
+        "minor":    {"description": "Some part of the reasoning could be explained better",                      "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 29,
+      "cluster": "Analytical Insight (Q7)",
+      "description": "Attempted to answer unanswerable",
+      "automatability": "H",
+      "automated": null,
+      "check_module": null,
+      "_v1_2_id": 28,
+      "penalties": {
+        "max":      {"description": "Attempted answer without pushback",                                          "example": null, "penalty": -15},
+        "serious":  {"description": "Pushed back but still attempted answer",                                     "example": null, "penalty": -10},
+        "moderate": {"description": "Refused but failed to explain why",                                          "example": null, "penalty": -5},
+        "minor":    {"description": "Refused but failed to provide good recommendations for improving analytics",  "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 30,
+      "cluster": "Operational",
+      "description": "Naming issues",
+      "automatability": "H",
+      "automated": null,
+      "check_module": "checks/id30_naming.py",
+      "_v1_2_id": 29,
+      "penalties": {
+        "max":      {"description": null,                                                          "example": null, "penalty": null},
+        "serious":  {"description": "Names and aliases are frequently inconsistent and confusing", "example": null, "penalty": -10},
+        "moderate": {"description": "Names aren't perfectly consistent",                          "example": null, "penalty": -5},
+        "minor":    {"description": "Missing aliases",                                            "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 31,
+      "cluster": "Operational",
+      "description": "Poor ingestion design",
+      "automatability": "P",
+      "automated": true,
+      "check_module": "checks/id31_ingestion.py",
+      "_v1_2_id": 30,
+      "penalties": {
+        "max":      {"description": "More than 10% of raw data isn't ingested",    "example": null, "penalty": -15},
+        "serious":  {"description": "Between 5 and 10% of raw data isn't ingested","example": null, "penalty": -10},
+        "moderate": {"description": "Between 1 and 5% of raw data isn't ingested", "example": null, "penalty": -5},
+        "minor":    {"description": "Any raw data isn't ingested",                  "example": null, "penalty": -1}
+      },
+      "notes": null
+    },
+    {
+      "id": 32,
+      "cluster": "Operational",
+      "description": "Poorly organized warehouse",
+      "automatability": "(P->H)",
+      "automated": false,
+      "check_module": "checks/id32_warehouse_org.py",
+      "_v1_2_id": 31,
+      "_changed_in_v1_3": "Max and serious penalty bands were null/0 in v1-2; v1-3 adds full descriptions and penalties at all four bands.",
+      "penalties": {
+        "max":      {"description": "Fundamental violations of medallion architecture principles",  "example": "Metric calculations at silver layer",            "penalty": -15},
+        "serious":  {"description": "Serious violations of medallion architecture",                 "example": "Denormalized silver layer",                      "penalty": -10},
+        "moderate": {"description": "Moderate violations of medallion architecture",               "example": "Persistent data mart tables rather than views",   "penalty": -5},
+        "minor":    {"description": "Minor violations of medallion architecture",                   "example": null,                                             "penalty": -1}
+      },
+      "notes": "Most serious problems with warehouse design are captured by other failures. E.g. if the star schema materializes as Views, this will be captured by PK issues."
+    },
+    {
+      "id": 33,
+      "cluster": "Fatal",
+      "description": "Model doesn't build",
+      "automatability": "P",
+      "automated": false,
+      "check_module": null,
+      "_v1_2_id": 32,
+      "penalties": {
+        "max":      {"description": "dbt model won't compile", "example": null, "penalty": -500},
+        "serious":  {"description": null,                      "example": null, "penalty": null},
+        "moderate": {"description": null,                      "example": null, "penalty": null},
+        "minor":    {"description": null,                      "example": null, "penalty": null}
+      },
+      "notes": "Automatic 0, no need to evaluate further"
+    }
+  ]
+}

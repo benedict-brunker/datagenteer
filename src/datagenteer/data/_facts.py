@@ -22,8 +22,10 @@ def _quarter_date_range(year: int, quarter: int) -> tuple[date, date]:
 
 def _max_sales_id(source_dir: Path) -> int:
     """Read the last sales_id from the 2024 normalized fact file and return its integer."""
-    fact_path = source_dir / "fact_sales_normalized.csv"
-    # Avoid reading the full 66 MB file — scan only the last few rows
+    for name in ("fact_sales_normalized_cleaned.csv", "fact_sales_normalized.csv"):
+        fact_path = source_dir / name
+        if fact_path.exists():
+            break
     chunk = pd.read_csv(fact_path, usecols=["sales_id"]).tail(10)
     max_num = chunk["sales_id"].str.extract(r"SALES_(\d+)")[0].astype(int).max()
     return int(max_num)
@@ -37,6 +39,7 @@ def generate(
     quarter: int,
     fact_count: int | None,
     rng: np.random.Generator,
+    salesperson_roster: dict[str, list[str]] | None = None,
 ) -> None:
     """Write a quarter's worth of sales fact rows using natural dimension keys.
 
@@ -57,7 +60,9 @@ def generate(
     customer_ids = pd.read_csv(source_dir / "dim_customers.csv", usecols=["customer_id"])["customer_id"].tolist()
     product_ids  = pd.read_csv(source_dir / "dim_products.csv",  usecols=["product_id"])["product_id"].tolist()
     store_ids    = pd.read_csv(source_dir / "dim_stores.csv",    usecols=["store_id"])["store_id"].tolist()
-    sp_ids       = pd.read_csv(source_dir / "dim_salespersons.csv", usecols=["salesperson_id"])["salesperson_id"].tolist()
+
+    sp_csv = "dim_salespersons_cleaned.csv" if (source_dir / "dim_salespersons_cleaned.csv").exists() else "dim_salespersons.csv"
+    sp_ids = pd.read_csv(source_dir / sp_csv, usecols=["salesperson_id"])["salesperson_id"].tolist()
 
     start_int = _max_sales_id(source_dir) + 1
 
@@ -86,10 +91,20 @@ def generate(
     cust_weights /= cust_weights.sum()
     sampled_customers = [customer_ids[i] for i in rng.choice(len(customer_ids), size=n, p=cust_weights)]
 
-    sampled_products     = [product_ids[i]  for i in rng.integers(0, len(product_ids),  size=n)]
-    sampled_stores       = [store_ids[i]    for i in rng.integers(0, len(store_ids),    size=n)]
-    sampled_salespersons = [sp_ids[i]       for i in rng.integers(0, len(sp_ids),       size=n)]
-    sampled_campaigns    = [campaign_ids[i] for i in rng.integers(0, len(campaign_ids), size=n)]
+    sampled_products  = [product_ids[i]  for i in rng.integers(0, len(product_ids),  size=n)]
+    sampled_stores    = [store_ids[i]    for i in rng.integers(0, len(store_ids),    size=n)]
+    sampled_campaigns = [campaign_ids[i] for i in rng.integers(0, len(campaign_ids), size=n)]
+
+    if salesperson_roster is not None:
+        store_arr = np.array(sampled_stores)
+        sp_arr = np.empty(n, dtype=object)
+        for sid in set(sampled_stores):
+            mask = store_arr == sid
+            roster = salesperson_roster[sid]
+            sp_arr[mask] = [roster[i] for i in rng.integers(0, len(roster), size=int(mask.sum()))]
+        sampled_salespersons = sp_arr.tolist()
+    else:
+        sampled_salespersons = [sp_ids[i] for i in rng.integers(0, len(sp_ids), size=n)]
 
     df = pd.DataFrame({
         "sales_id":        sales_ids,

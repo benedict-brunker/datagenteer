@@ -1,0 +1,20 @@
+table,field,description,allowed_values
+loyalty_cards_normalised,loyalty_card_sk,Surrogate primary key,
+loyalty_cards_normalised,loyalty_card_id,Business key,LC-000001 format
+loyalty_cards_normalised,customer_sk,,
+loyalty_cards_normalised,campaign_sk,Campaign that triggered the card,
+loyalty_cards_normalised,sales_sk,The specific sale that generated the card,
+loyalty_cards_normalised,salesperson_sk,Salesperson who made the qualifying sale,
+loyalty_cards_normalised,issue_date,Date the card was issued (0–14 days after the qualifying sale),
+loyalty_cards_normalised,expiry_date,Date the card expires (issue + 1/2/3 years; capped at 2024-12-31),
+loyalty_cards_normalised,points_balance,Current points balance at snapshot time (0–50000),
+loyalty_cards_normalised,tier,Final tier at snapshot time,"Bronze, Silver, Gold, Platinum"
+loyalty_cards_normalised,card_change,Whether the initial tier was adjusted (nullable),"Upgrade, Downgrade, null"
+loyalty_cards_normalised,status,Card status at snapshot time,"Active, Inactive, Expired, Suspended"
+loyalty_card_events,event_sk,Surrogate primary key,
+loyalty_card_events,loyalty_card_sk,,
+loyalty_card_events,event_date,Date the event occurred (always between issue_date and expiry_date; ≥30 days after issue),
+loyalty_card_events,event_type,Type of event,"Upgrade, Downgrade, Reactivation, Suspension"
+loyalty_card_events,tier_before,Tier held before this event,"Bronze, Silver, Gold, Platinum"
+loyalty_card_events,tier_after,Tier held after this event (equals tier_before for non-tier events),"Bronze, Silver, Gold, Platinum"
+loyalty_card_events,points_delta,Points added (+) or removed (−) at this event,

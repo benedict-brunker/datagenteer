@@ -26,14 +26,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import (
+from ..core.config import EvalConfig
+from ..core.db import (
     table_exists, get_pk_columns, get_sk_columns,
     check_column_uniqueness, count_rows,
 )
-from ..dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
-from ..schema_inspector import classify_gold_schema
-from ..results import CheckResult, Severity
+from ..warehouse.dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 
 @dataclass
@@ -84,7 +84,7 @@ def _resolve_candidate(
     if pk_cols:
         candidate = pk_cols[0]
     elif dbt_uk and models is not None:
-        from ..dbt_parser import find_model
+        from ..warehouse.dbt_parser import find_model
         info = find_model(models, pipeline, 'gold', table)
         if info and isinstance(info.unique_key, str):
             candidate = info.unique_key
@@ -155,32 +155,35 @@ def run(
     results: list[FactPKResult] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]  # 'd' or 'n'
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         clf = classify_gold_schema(
             conn, schema, pipeline,
             fact_table_override=overrides.get(suffix),
         )
 
-        if clf.fact_table is None:
+        fact_tables_to_check = (
+            ([clf.fact_table] if clf.fact_table else []) + clf.secondary_fact_tables
+        )
+        if not fact_tables_to_check:
             results.append(FactPKResult(schema=schema, table='<not found>', found=False))
             continue
 
-        table = clf.fact_table
-        candidate, functional, dbt_uk, silver_uk, silver_model_name, pg_constraint = (
-            _resolve_candidate(conn, schema, table, models, pipeline)
-        )
-        results.append(FactPKResult(
-            schema=schema,
-            table=table,
-            found=True,
-            functional_pk=functional,
-            functional_pk_column=candidate,
-            dbt_unique_key=dbt_uk,
-            silver_unique_key=silver_uk,
-            silver_model=silver_model_name,
-            postgres_constraint=pg_constraint,
-        ))
+        for table in fact_tables_to_check:
+            candidate, functional, dbt_uk, silver_uk, silver_model_name, pg_constraint = (
+                _resolve_candidate(conn, schema, table, models, pipeline)
+            )
+            results.append(FactPKResult(
+                schema=schema,
+                table=table,
+                found=True,
+                functional_pk=functional,
+                functional_pk_column=candidate,
+                dbt_unique_key=dbt_uk,
+                silver_unique_key=silver_uk,
+                silver_model=silver_model_name,
+                postgres_constraint=pg_constraint,
+            ))
 
     worst_severity = Severity.NONE
     worst_penalty = 0

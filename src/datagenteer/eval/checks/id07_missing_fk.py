@@ -20,19 +20,23 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import get_pk_columns, get_sk_columns, column_exists
-from ..dbt_parser import find_model, find_silver_model_for_gold, ModelInfo
-from ..schema_inspector import classify_gold_schema
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import get_pk_columns, get_sk_columns, column_exists
+from ..warehouse.dbt_parser import find_model, find_silver_model_for_gold, ModelInfo
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 # Known inter-dimensional FK paths in the starting schema.
 # (source_entity_keyword, fk_column, target_entity_keyword)
 # Surfaced informational-only until Mode B is scored.
 INTERDIM_FK_PATHS = [
-    ("stores",    "store_manager_sk", "salespersons"),
-    ("campaigns", "start_date_sk",    "dates"),
-    ("campaigns", "end_date_sk",      "dates"),
+    ("stores",         "store_manager_sk", "salespersons"),
+    ("campaigns",      "start_date_sk",    "dates"),
+    ("campaigns",      "end_date_sk",      "dates"),
+    # Exp 1+: loyalty_cards interdim paths (informational signal only; scored by ID 8)
+    ("loyalty_cards",  "customer_sk",      "customers"),
+    ("loyalty_cards",  "campaign_sk",      "campaigns"),
+    ("loyalty_cards",  "salesperson_sk",   "salespersons"),
 ]
 
 
@@ -117,7 +121,7 @@ def _resolve_fact_own_pk(
 
 
 def _check_interdim(conn, schema: str, dim_tables: list[str]) -> list[InterdimPath]:
-    from ..db import get_columns
+    from ..core.db import get_columns
     results = []
     for src_entity, fk_col, tgt_entity in INTERDIM_FK_PATHS:
         src_table = _find_table_for_entity(src_entity, dim_tables)
@@ -174,7 +178,7 @@ def run(
     schema_detail: list[dict] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         clf = classify_gold_schema(
             conn, schema, pipeline,
@@ -202,30 +206,28 @@ def run(
                 if pk_col.endswith('_sk'):
                     dim_pk_map[pk_col] = dim
 
-        # Fact table FK-SK columns = all _sk columns minus the fact's own PK
-        own_pk = _resolve_fact_own_pk(fact_table, schema, conn, models, pipeline)
-        fact_sk_cols = get_sk_columns(conn, schema, fact_table)
-        fk_sk_cols = [c for c in fact_sk_cols if c not in own_pk]
+        def _fk_joins_for_table(tbl: str) -> list[JoinCheck]:
+            own_pk = _resolve_fact_own_pk(tbl, schema, conn, models, pipeline)
+            sk_cols = get_sk_columns(conn, schema, tbl)
+            checks = []
+            for fk_col in (c for c in sk_cols if c not in own_pk):
+                if fk_col in dim_pk_map:
+                    checks.append(JoinCheck(fk_column=fk_col, dim_table=dim_pk_map[fk_col], join_possible=True))
+                else:
+                    found_in = next(
+                        (d for d in dim_tables if column_exists(conn, schema, d, fk_col)), None
+                    )
+                    checks.append(JoinCheck(fk_column=fk_col, dim_table=found_in, join_possible=found_in is not None))
+            return checks
 
-        join_checks: list[JoinCheck] = []
-        for fk_col in fk_sk_cols:
-            if fk_col in dim_pk_map:
-                join_checks.append(JoinCheck(
-                    fk_column=fk_col,
-                    dim_table=dim_pk_map[fk_col],
-                    join_possible=True,
-                ))
-            else:
-                # Not in any dim PK — check if column exists anywhere in dims
-                found_in = next(
-                    (d for d in dim_tables if column_exists(conn, schema, d, fk_col)),
-                    None,
-                )
-                join_checks.append(JoinCheck(
-                    fk_column=fk_col,
-                    dim_table=found_in,
-                    join_possible=found_in is not None,
-                ))
+        join_checks = _fk_joins_for_table(fact_table)
+
+        # Also check FK coverage of secondary fact tables (e.g. loyalty_card_events).
+        secondary_join_checks: dict[str, list[JoinCheck]] = {}
+        for sec_table in clf.secondary_fact_tables:
+            sec_checks = _fk_joins_for_table(sec_table)
+            secondary_join_checks[sec_table] = sec_checks
+            join_checks.extend(sec_checks)
 
         blocked = [j for j in join_checks if not j.join_possible]
         all_blocked.extend(blocked)
@@ -236,6 +238,7 @@ def run(
         schema_detail.append({
             "schema": schema,
             "fact_table": fact_table,
+            "secondary_fact_tables": clf.secondary_fact_tables,
             "warnings": clf.warnings,
             "mode_a_joins": [
                 {

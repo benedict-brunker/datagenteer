@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .results import CheckResult, Severity
+from ..core.results import CheckResult, Severity
 
 
 def _yn(val: Any) -> str:

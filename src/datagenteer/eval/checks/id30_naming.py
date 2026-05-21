@@ -19,10 +19,10 @@ omitted but DB-level naming signals (classifications, unclassified count) still 
 from __future__ import annotations
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import list_tables
-from ..schema_inspector import classify_gold_schema
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import list_tables
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 
 def _get_model_filename(models: Optional[dict], pipeline: str, postgres_name: str) -> Optional[str]:
@@ -52,7 +52,7 @@ def run(
     schema_detail: list[dict] = []
 
     for suffix in target_suffixes:
-        pipeline = suffix[0]
+        pipeline = pipeline_for_suffix(suffix)
         schema = config.schema(suffix)
         all_tables = list_tables(conn, schema)
 

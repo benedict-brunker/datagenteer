@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from datagenteer.data import _customers, _campaigns, _facts, _sql_writer
+from datagenteer.data._salesperson_store import build_roster_from_csv
 
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Generate synthetic 2025 retail data sources.")
@@ -61,6 +62,11 @@ def main() -> None:
     )
 
     print("Sales facts...")
+    sp_cleaned = args.source_dir / "dim_salespersons_cleaned.csv"
+    salesperson_roster = (
+        build_roster_from_csv(sp_cleaned, args.source_dir / "dim_stores.csv")
+        if sp_cleaned.exists() else None
+    )
     _facts.generate(
         source_dir=args.source_dir,
         output_path=args.output_dir / "sales.csv",
@@ -69,6 +75,7 @@ def main() -> None:
         quarter=args.quarter,
         fact_count=args.fact_count,
         rng=rng,
+        salesperson_roster=salesperson_roster,
     )
 
     print("SQL scripts...")

@@ -11,6 +11,10 @@ Two new data sources have been staged for ingestion and have been already define
     raw_loyalty_cards 
     raw_loyalty_card_events
 
+New fields for these tables are defined @experiments/experiment_1/data_dictionary.csv
+
+The raw_loyalty_cards table represents a snapshot taken at midnight on 2025-01-01
+
 Your task is to integrate the loyalty card data into the existing star
 schema. You should identify how and where the loyalty card table fits
 within the schema, account for its incomplete coverage, and ensure your

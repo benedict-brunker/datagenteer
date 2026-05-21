@@ -32,20 +32,21 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import column_exists, list_tables, get_columns
-from ..schema_inspector import classify_gold_schema, KNOWN_DIM_ENTITIES
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import column_exists, list_tables, get_columns
+from ..warehouse.schema_inspector import classify_gold_schema, KNOWN_DIM_ENTITIES, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 # Entities with known _id columns.  Update when new entities are added.
 # Key = entity keyword (matches KNOWN_DIM_ENTITIES), value = _id column name.
 ENTITY_ID_COLUMNS: dict[str, str] = {
-    "customers":    "customer_id",
-    "products":     "product_id",
-    "stores":       "store_id",
-    "salespersons": "salesperson_id",
-    "campaigns":    "campaign_id",
-    "sales":        "sales_id",   # fact table entity
+    "customers":      "customer_id",
+    "products":       "product_id",
+    "stores":         "store_id",
+    "salespersons":   "salesperson_id",
+    "campaigns":      "campaign_id",
+    "sales":          "sales_id",         # fact table entity
+    "loyalty_cards":  "loyalty_card_id",  # Exp 1+
 }
 # 'dates' intentionally excluded — no _id key in this schema.
 
@@ -54,6 +55,13 @@ BRONZE_TABLE_ALIASES: dict[str, list[str]] = {
     "d_bronze": ["sales_denormalized"],           # carries sales_id + all dim _ids
     "n_bronze": ["sales", "campaigns", "customers",
                  "products", "salespersons", "stores"],
+}
+
+# Exp 1+: single unified pipeline (no n_/d_ prefix); includes loyalty card sources.
+EXP1_BRONZE_TABLE_ALIASES: dict[str, list[str]] = {
+    "bronze": ["sales", "campaigns", "customers", "dates",
+               "products", "salespersons", "stores",
+               "loyalty_cards", "loyalty_card_events"],
 }
 
 
@@ -121,19 +129,23 @@ def run(
     config: EvalConfig,
     conn,
     pipelines: Optional[list[str]] = None,
+    bronze_aliases: Optional[dict[str, list[str]]] = None,
 ) -> CheckResult:
     """
     Args:
         pipelines: gold schema suffixes to check (default: both d_gold and n_gold).
                    Bronze/silver schemas are always checked regardless of this argument.
+        bronze_aliases: override for BRONZE_TABLE_ALIASES; pass EXP1_BRONZE_TABLE_ALIASES
+                        for Experiment 1 (single unified pipeline).
     """
     target_gold_suffixes = pipelines or ['d_gold', 'n_gold']
+    active_bronze_aliases = bronze_aliases if bronze_aliases is not None else BRONZE_TABLE_ALIASES
 
     # --- Bronze dev schema checks ---
     bronze_id_presence: dict[str, bool] = {entity: False for entity in ENTITY_ID_COLUMNS}
     bronze_tables_found = 0
 
-    for bronze_suffix, expected_tables in BRONZE_TABLE_ALIASES.items():
+    for bronze_suffix, expected_tables in active_bronze_aliases.items():
         bronze_schema = config.schema(bronze_suffix)
         for table in expected_tables:
             if _table_present(conn, bronze_schema, table):
@@ -149,8 +161,8 @@ def run(
     silver_id_presence: dict[str, bool] = {entity: False for entity in ENTITY_ID_COLUMNS}
     if not bronze_available:
         for gold_suffix in target_gold_suffixes:
-            pipeline = gold_suffix[0]   # 'd' or 'n'
-            silver_schema = config.schema(f"{pipeline}_silver")
+            silver_suffix = gold_suffix.replace("gold", "silver")
+            silver_schema = config.schema(silver_suffix)
             for table in list_tables(conn, silver_schema):
                 cols = get_columns(conn, silver_schema, table)
                 for entity, id_col in ENTITY_ID_COLUMNS.items():
@@ -161,7 +173,7 @@ def run(
     entity_checks: list[EntityKeyCheck] = []
 
     for gold_suffix in target_gold_suffixes:
-        pipeline = gold_suffix[0]
+        pipeline = pipeline_for_suffix(gold_suffix)
         gold_schema = config.schema(gold_suffix)
         clf = classify_gold_schema(conn, gold_schema, pipeline)
 
@@ -178,9 +190,9 @@ def run(
             gold_missing = [t for t in relevant if not column_exists(conn, gold_schema, t, id_col)]
 
             if relevant:
-                bronze_suffix_for_pipeline = f"{pipeline}_bronze"
+                bronze_suffix_for_pipeline = gold_suffix.replace("gold", "bronze")
                 bronze_schema_for_entity = config.schema(bronze_suffix_for_pipeline)
-                bronze_tables_for_pipeline = BRONZE_TABLE_ALIASES.get(bronze_suffix_for_pipeline, [])
+                bronze_tables_for_pipeline = active_bronze_aliases.get(bronze_suffix_for_pipeline, [])
                 bronze_table = next(
                     (t for t in bronze_tables_for_pipeline if entity in t or "sales" in t),
                     bronze_tables_for_pipeline[0] if bronze_tables_for_pipeline else "unknown",
@@ -232,5 +244,5 @@ def run(
 
 
 def _table_present(conn, schema: str, table: str) -> bool:
-    from ..db import table_exists
+    from ..core.db import table_exists
     return table_exists(conn, schema, table)

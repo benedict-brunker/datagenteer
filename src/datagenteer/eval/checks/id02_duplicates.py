@@ -39,9 +39,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from ..config import EvalConfig
-from ..db import table_exists, find_fact_table_candidates, get_pk_columns
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import table_exists, find_fact_table_candidates, get_pk_columns
+from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..core.results import CheckResult, Severity
 
 
 @dataclass
@@ -151,30 +152,40 @@ def run(
 
     for suffix in target_suffixes:
         schema = config.schema(suffix)
+        pipeline = pipeline_for_suffix(suffix)
+        clf = classify_gold_schema(conn, schema, pipeline,
+                                   fact_table_override=overrides.get(suffix))
 
-        if suffix in overrides:
-            all_results.append(
-                _check_table(conn, schema, overrides[suffix], auto_discovered=False)
-            )
-        else:
-            candidates = find_fact_table_candidates(conn, schema)
-            if not candidates:
-                all_results.append(
-                    FactCheckResult(
-                        schema=schema, table="<not found>", found=False, auto_discovered=True
+        if clf.fact_table:
+            sk_count = None
+            if suffix not in overrides:
+                candidates = find_fact_table_candidates(conn, schema)
+                if candidates:
+                    top_name, top_sk_count = candidates[0]
+                    tie = len(candidates) > 1 and candidates[1][1] == top_sk_count
+                    sk_count = top_sk_count
+                    all_results.append(
+                        _check_table(conn, schema, top_name,
+                                     auto_discovered=True, sk_count=top_sk_count, candidate_tie=tie)
                     )
-                )
+                else:
+                    all_results.append(
+                        FactCheckResult(schema=schema, table="<not found>", found=False, auto_discovered=True)
+                    )
             else:
-                top_name, top_sk_count = candidates[0]
-                tie = len(candidates) > 1 and candidates[1][1] == top_sk_count
                 all_results.append(
-                    _check_table(
-                        conn, schema, top_name,
-                        auto_discovered=True,
-                        sk_count=top_sk_count,
-                        candidate_tie=tie,
-                    )
+                    _check_table(conn, schema, clf.fact_table, auto_discovered=False)
                 )
+        else:
+            all_results.append(
+                FactCheckResult(schema=schema, table="<not found>", found=False, auto_discovered=True)
+            )
+
+        # Check secondary fact tables (e.g. loyalty_card_events in Exp 1).
+        for sec_table in clf.secondary_fact_tables:
+            all_results.append(
+                _check_table(conn, schema, sec_table, auto_discovered=True)
+            )
 
     found = [r for r in all_results if r.found]
     worst_pct = max((r.duplicate_pct for r in found), default=0.0)

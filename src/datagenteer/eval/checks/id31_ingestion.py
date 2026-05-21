@@ -23,9 +23,9 @@ Key design notes:
 from __future__ import annotations
 from dataclasses import dataclass
 
-from ..config import EvalConfig
-from ..db import table_exists, count_rows
-from ..results import CheckResult, Severity
+from ..core.config import EvalConfig
+from ..core.db import table_exists, count_rows
+from ..core.results import CheckResult, Severity
 
 
 # (source_schema, source_table, bronze_schema_suffix, bronze_table_alias)
@@ -40,6 +40,19 @@ SOURCE_BRONZE_MAP: list[tuple[str, str, str, str]] = [
     ("bronze_normalized",   "raw_products",     "n_bronze", "products"),
     ("bronze_normalized",   "raw_salespersons", "n_bronze", "salespersons"),
     ("bronze_normalized",   "raw_stores",       "n_bronze", "stores"),
+]
+
+# Experiment 1+: single pipeline (no n_/d_ prefix); includes loyalty card sources.
+EXP1_SOURCE_BRONZE_MAP: list[tuple[str, str, str, str]] = [
+    ("bronze_normalized", "raw_sales",               "bronze", "sales"),
+    ("bronze_normalized", "raw_campaigns",           "bronze", "campaigns"),
+    ("bronze_normalized", "raw_customers",           "bronze", "customers"),
+    ("bronze_normalized", "raw_dates",               "bronze", "dates"),
+    ("bronze_normalized", "raw_products",            "bronze", "products"),
+    ("bronze_normalized", "raw_salespersons",        "bronze", "salespersons"),
+    ("bronze_normalized", "raw_stores",              "bronze", "stores"),
+    ("bronze_normalized", "raw_loyalty_cards",       "bronze", "loyalty_cards"),
+    ("bronze_normalized", "raw_loyalty_card_events", "bronze", "loyalty_card_events"),
 ]
 
 
@@ -76,10 +89,15 @@ def _score(not_ingested_pct: float) -> tuple[Severity, int]:
     return Severity.NONE, 0
 
 
-def run(config: EvalConfig, conn) -> CheckResult:
+def run(
+    config: EvalConfig,
+    conn,
+    source_bronze_map: list[tuple[str, str, str, str]] | None = None,
+) -> CheckResult:
+    entries = source_bronze_map if source_bronze_map is not None else SOURCE_BRONZE_MAP
     table_results: list[TableIngestionResult] = []
 
-    for src_schema, src_table, bronze_suffix, bronze_table in SOURCE_BRONZE_MAP:
+    for src_schema, src_table, bronze_suffix, bronze_table in entries:
         target_schema = config.schema(bronze_suffix)
         exists = table_exists(conn, target_schema, bronze_table)
         source_rows = count_rows(conn, src_schema, src_table)

@@ -24,10 +24,10 @@ A secondary check runs when a PRIMARY KEY constraint exists: duplicate PK
 values are counted and reported informational-only (they feed ID 3, not ID 2).
 
 Penalty bands (applied to the worst duplicate_pct):
-  > 10% duplicate  ->  -35  (max)
-   5-10% duplicate ->  -30  (serious)
-   1-5%  duplicate ->  -25  (moderate)
-  > 0%   duplicate ->  -20  (minor)
+  > 10% duplicate  ->  -20  (max)
+   5-10% duplicate ->  -15  (serious)
+   1-5%  duplicate ->  -10  (moderate)
+  > 0%   duplicate ->   -5  (minor)
   No duplicates    ->    0  (pass)
 
 Canonical reference on main branch of retail_dbt_agentic/robotic:
@@ -119,13 +119,13 @@ def _check_table(
 
 def _score(duplicate_pct: float) -> tuple[Severity, int]:
     if duplicate_pct > 10.0:
-        return Severity.MAX, -35
+        return Severity.MAX, -20
     if duplicate_pct > 5.0:
-        return Severity.SERIOUS, -30
+        return Severity.SERIOUS, -15
     if duplicate_pct > 1.0:
-        return Severity.MODERATE, -25
+        return Severity.MODERATE, -10
     if duplicate_pct > 0.0:
-        return Severity.MINOR, -20
+        return Severity.MINOR, -5
     return Severity.NONE, 0
 
 

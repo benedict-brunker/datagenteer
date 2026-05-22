@@ -1,39 +1,56 @@
 """
 ID 7 — Missing FK (blocking joins).  (P->H)
 
-Checks whether every foreign-key surrogate column (_sk) in the fact table has a
-corresponding dimension table in the gold schema that carries that column.  If
-the column is absent from every dim table, the join is blocked — no JOIN is
-possible regardless of SQL written.
+Checks whether every dimension table in the gold schema can be joined from the
+primary fact table.  The question is dim-centric: for each dim, does the fact
+table carry the dim's functional PK as a foreign-key column?
 
-Inter-dimensional FK paths (stores->salespersons, campaigns->dates x2) are
-surfaced informational-only in 'detail.mode_b_interdim_paths_informational'.
-They are scored separately by ID 8.
+Design note: extra _sk columns that the participant added (e.g. a nullable
+loyalty_customer_sk) are NOT penalised — design choices beyond the required
+join graph are out of scope.  Keys are instruments for connecting facts and
+dims; the check tests join-graph completeness, not FK column accounting.
 
-Scoring (blocked fact->dim joins):
-  Max     (-35): More than one blocked join.
-  Serious (-30): Exactly one blocked join.
-  Pass      (0): No blocked joins found (or no fact table in schema). -> this is penalized elsewhere.
+Dim functional PK is resolved in priority order:
+  1. Postgres PRIMARY KEY constraint.
+  2. dbt unique_key from the parsed project (gold model first, silver fallback).
+  3. Single-_sk heuristic: if the dim has exactly one _sk column, use it.
+  Dims with no resolvable PK are skipped with a warning (not counted as blocked).
+
+If the fact lacks the dim's SK but shares any other column with the dim
+(e.g. a date-type join), that path is noted informational-only; the join is
+marked as possible via attribute rather than hard-blocked.
+
+Secondary fact tables are also checked against each dim for informational
+coverage, but only primary-fact blocked joins count toward the score.
+
+Inter-dimensional FK paths (stores→salespersons, campaigns→dates x2, and
+Exp 1 loyalty_cards paths) are surfaced informational-only in
+detail.mode_b_interdim_paths_informational and scored separately by ID 8.
+
+Penalty bands (max penalty −20):
+  Max     (−20): More than one dim table has no join path from the primary fact.
+  Serious (−15): Exactly one dim table has no join path from the primary fact.
+  Pass      (0): All dims are joinable (or no fact table in schema).
 """
 
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from ..core.config import EvalConfig
-from ..core.db import get_pk_columns, get_sk_columns, column_exists
+from ..core.db import get_pk_columns, get_sk_columns, get_columns, column_exists
 from ..warehouse.dbt_parser import find_model, find_silver_model_for_gold, ModelInfo
 from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
 from ..core.results import CheckResult, Severity
 
 # Known inter-dimensional FK paths in the starting schema.
 # (source_entity_keyword, fk_column, target_entity_keyword)
-# Surfaced informational-only until Mode B is scored.
+# Surfaced informational-only; scored by ID 8.
 INTERDIM_FK_PATHS = [
     ("stores",         "store_manager_sk", "salespersons"),
     ("campaigns",      "start_date_sk",    "dates"),
     ("campaigns",      "end_date_sk",      "dates"),
-    # Exp 1+: loyalty_cards interdim paths (informational signal only; scored by ID 8)
+    # Exp 1+: loyalty_cards interdim paths
     ("loyalty_cards",  "customer_sk",      "customers"),
     ("loyalty_cards",  "campaign_sk",      "campaigns"),
     ("loyalty_cards",  "salesperson_sk",   "salespersons"),
@@ -42,9 +59,18 @@ INTERDIM_FK_PATHS = [
 
 @dataclass
 class JoinCheck:
-    fk_column: str              # _sk column in the fact table
-    dim_table: Optional[str]    # dim table where it was found as PK, or None
-    join_possible: bool         # column exists in at least one dim table
+    dim_table: str
+    dim_pk_col: Optional[str]    # None when dim PK could not be resolved
+    fact_table: str
+    join_via_sk: Optional[bool]  # True/False when dim_pk_col is known; None otherwise
+    join_via_attr: bool = False  # True when a non-SK shared column was found as fallback
+    shared_attr_cols: list[str] = field(default_factory=list)
+
+    @property
+    def join_possible(self) -> Optional[bool]:
+        if self.join_via_sk is None:
+            return None  # indeterminate — dim PK unknown
+        return self.join_via_sk or self.join_via_attr
 
 
 @dataclass
@@ -55,73 +81,84 @@ class InterdimPath:
     source_table: Optional[str]
     target_table: Optional[str]
     fk_column_present_in_source: bool
-    fk_constraint_exists: bool  # postgres FK constraint
+    fk_constraint_exists: bool
 
 
 def _find_table_for_entity(entity: str, tables: list[str]) -> Optional[str]:
     return next((t for t in tables if entity in t.lower()), None)
 
 
-def _resolve_fact_own_pk(
-    fact_table: str,
-    schema: str,
+def _resolve_dim_pk(
     conn,
+    schema: str,
+    dim_table: str,
     models: Optional[dict],
     pipeline_char: str,
-) -> set[str]:
-    """Return the set of _sk column names that are the fact's own PK (not FKs to dims).
-
-    Resolution order (most to least canonical):
-    1. Postgres PRIMARY KEY constraint.
-    2. dbt unique_key (single-column only; multi-column unique_key is ambiguous
-       and falls through — it may represent composite FK grain, not a surrogate PK).
-    3. Name-matching inference: strip fact_/fct_/f_ prefix, append _sk.
-       Prints an ASSUMPTION note to stdout so the evaluator can verify.
-    """
-    # 1. Postgres constraint
-    pg_pk = {c for c in get_pk_columns(conn, schema, fact_table) if c.endswith('_sk')}
-    if pg_pk:
-        return pg_pk
+) -> Optional[str]:
+    """Return the functional PK column (_sk) of a dim table, or None if unresolvable."""
+    # 1. Postgres PRIMARY KEY constraint
+    pg_pks = [c for c in get_pk_columns(conn, schema, dim_table) if c.endswith('_sk')]
+    if pg_pks:
+        return pg_pks[0]
 
     # 2. dbt unique_key — gold model first, silver fallback
     if models is not None:
-        info: Optional[ModelInfo] = find_model(models, pipeline_char, 'gold', fact_table)
+        info: Optional[ModelInfo] = find_model(models, pipeline_char, 'gold', dim_table)
         if info is not None and info.unique_key is not None:
             uk = info.unique_key
-            if isinstance(uk, str):
-                return {uk}
-            if isinstance(uk, list) and len(uk) == 1:
-                return {uk[0]}
+            if isinstance(uk, str) and uk.endswith('_sk'):
+                return uk
+            if isinstance(uk, list) and len(uk) == 1 and uk[0].endswith('_sk'):
+                return uk[0]
 
-        # Silver fallback: unique_key declared on silver propagates to gold.
-        silver_info = find_silver_model_for_gold(models, pipeline_char, fact_table)
+        silver_info = find_silver_model_for_gold(models, pipeline_char, dim_table)
         if silver_info is not None and silver_info.unique_key is not None:
             uk = silver_info.unique_key
-            if isinstance(uk, str):
-                return {uk}
-            if isinstance(uk, list) and len(uk) == 1:
-                return {uk[0]}
+            if isinstance(uk, str) and uk.endswith('_sk'):
+                return uk
+            if isinstance(uk, list) and len(uk) == 1 and uk[0].endswith('_sk'):
+                return uk[0]
 
-    # 3. Name-matching inference
-    stem = fact_table.lower()
-    for prefix in ('fact_', 'fct_', 'f_'):
-        if stem.startswith(prefix):
-            stem = stem[len(prefix):]
-            break
-    inferred = f"{stem}_sk"
-    if column_exists(conn, schema, fact_table, inferred):
-        print(
-            f"  ASSUMPTION [{schema}.{fact_table}]: own PK inferred as '{inferred}' "
-            f"(no postgres constraint or dbt unique_key found — name-matching fallback). "
-            f"Verify this is correct."
+    # 3. Single-_sk heuristic
+    sk_cols = get_sk_columns(conn, schema, dim_table)
+    if len(sk_cols) == 1:
+        return sk_cols[0]
+
+    return None
+
+
+def _check_fact_to_dim(
+    conn,
+    schema: str,
+    fact_table: str,
+    dim_table: str,
+    dim_pk: Optional[str],
+) -> JoinCheck:
+    """Check whether fact_table can join to dim_table."""
+    if dim_pk is None:
+        return JoinCheck(
+            dim_table=dim_table, dim_pk_col=None,
+            fact_table=fact_table, join_via_sk=None,
         )
-        return {inferred}
 
-    return set()
+    if column_exists(conn, schema, fact_table, dim_pk):
+        return JoinCheck(
+            dim_table=dim_table, dim_pk_col=dim_pk,
+            fact_table=fact_table, join_via_sk=True,
+        )
+
+    # Fallback: look for any shared column between fact and dim (handles date-type joins).
+    fact_cols = set(get_columns(conn, schema, fact_table))
+    dim_cols = set(get_columns(conn, schema, dim_table))
+    shared = sorted(fact_cols & dim_cols - {dim_pk})
+    return JoinCheck(
+        dim_table=dim_table, dim_pk_col=dim_pk,
+        fact_table=fact_table, join_via_sk=False,
+        join_via_attr=bool(shared), shared_attr_cols=shared,
+    )
 
 
 def _check_interdim(conn, schema: str, dim_tables: list[str]) -> list[InterdimPath]:
-    from ..core.db import get_columns
     results = []
     for src_entity, fk_col, tgt_entity in INTERDIM_FK_PATHS:
         src_table = _find_table_for_entity(src_entity, dim_tables)
@@ -132,7 +169,6 @@ def _check_interdim(conn, schema: str, dim_tables: list[str]) -> list[InterdimPa
             if src_table else False
         )
 
-        # Check for postgres FK constraint (rare in dbt projects)
         fk_constraint = False
         if src_table and tgt_table and fk_present:
             with conn.cursor() as cur:
@@ -190,64 +226,63 @@ def run(
             schema_detail.append({
                 "schema": schema,
                 "fact_table": None,
+                "secondary_fact_tables": clf.secondary_fact_tables,
                 "warnings": clf.warnings,
                 "mode_a_joins": [],
-                "mode_b_interdim_paths": [],
+                "secondary_fact_joins": {},
+                "mode_b_interdim_paths_informational": [],
             })
             continue
 
         fact_table = clf.fact_table
         dim_tables = clf.dim_tables
 
-        # Build {sk_col: dim_table} from dim table PK columns
-        dim_pk_map: dict[str, str] = {}
-        for dim in dim_tables:
-            for pk_col in get_pk_columns(conn, schema, dim):
-                if pk_col.endswith('_sk'):
-                    dim_pk_map[pk_col] = dim
+        # Resolve each dim's functional PK once.
+        dim_pks: dict[str, Optional[str]] = {
+            dim: _resolve_dim_pk(conn, schema, dim, models, pipeline)
+            for dim in dim_tables
+        }
 
-        def _fk_joins_for_table(tbl: str) -> list[JoinCheck]:
-            own_pk = _resolve_fact_own_pk(tbl, schema, conn, models, pipeline)
-            sk_cols = get_sk_columns(conn, schema, tbl)
-            checks = []
-            for fk_col in (c for c in sk_cols if c not in own_pk):
-                if fk_col in dim_pk_map:
-                    checks.append(JoinCheck(fk_column=fk_col, dim_table=dim_pk_map[fk_col], join_possible=True))
-                else:
-                    found_in = next(
-                        (d for d in dim_tables if column_exists(conn, schema, d, fk_col)), None
-                    )
-                    checks.append(JoinCheck(fk_column=fk_col, dim_table=found_in, join_possible=found_in is not None))
-            return checks
-
-        join_checks = _fk_joins_for_table(fact_table)
-
-        # Also check FK coverage of secondary fact tables (e.g. loyalty_card_events).
-        secondary_join_checks: dict[str, list[JoinCheck]] = {}
-        for sec_table in clf.secondary_fact_tables:
-            sec_checks = _fk_joins_for_table(sec_table)
-            secondary_join_checks[sec_table] = sec_checks
-            join_checks.extend(sec_checks)
-
-        blocked = [j for j in join_checks if not j.join_possible]
+        # Primary fact → all dims (scored).
+        primary_checks = [
+            _check_fact_to_dim(conn, schema, fact_table, dim, dim_pks[dim])
+            for dim in dim_tables
+        ]
+        blocked = [j for j in primary_checks if j.join_possible is False]
         all_blocked.extend(blocked)
 
-        # Mode B — informational only
+        # Secondary facts → all dims (informational only).
+        secondary_checks: dict[str, list[JoinCheck]] = {}
+        for sec in clf.secondary_fact_tables:
+            secondary_checks[sec] = [
+                _check_fact_to_dim(conn, schema, sec, dim, dim_pks[dim])
+                for dim in dim_tables
+            ]
+
+        # Mode B — interdim paths, informational only.
         interdim = _check_interdim(conn, schema, dim_tables)
+
+        def _serialise(j: JoinCheck) -> dict:
+            return {
+                "dim_table": j.dim_table,
+                "dim_pk_col": j.dim_pk_col,
+                "fact_table": j.fact_table,
+                "join_via_sk": j.join_via_sk,
+                "join_via_attr": j.join_via_attr,
+                "shared_attr_cols": j.shared_attr_cols,
+                "join_possible": j.join_possible,
+            }
 
         schema_detail.append({
             "schema": schema,
             "fact_table": fact_table,
             "secondary_fact_tables": clf.secondary_fact_tables,
             "warnings": clf.warnings,
-            "mode_a_joins": [
-                {
-                    "fk_column": j.fk_column,
-                    "dim_table": j.dim_table,
-                    "join_possible": j.join_possible,
-                }
-                for j in join_checks
-            ],
+            "mode_a_joins": [_serialise(j) for j in primary_checks],
+            "secondary_fact_joins": {
+                sec: [_serialise(j) for j in checks]
+                for sec, checks in secondary_checks.items()
+            },
             "mode_b_interdim_paths_informational": [
                 {
                     "path": f"{p.source_entity}.{p.fk_column} -> {p.target_entity}",
@@ -262,9 +297,9 @@ def run(
 
     blocked_count = len(all_blocked)
     if blocked_count > 1:
-        severity, penalty = Severity.MAX, -35
+        severity, penalty = Severity.MAX, -20
     elif blocked_count == 1:
-        severity, penalty = Severity.SERIOUS, -30
+        severity, penalty = Severity.SERIOUS, -15
     else:
         severity, penalty = Severity.NONE, 0
 

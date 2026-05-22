@@ -1,0 +1,13 @@
+experiment,schema_prefix,timestamp,failure_id,cluster,criterion,automatability,severity,penalty
+experiment_1,agt_ws,2026-05-22T10:28:47Z,31,Operational,Poor ingestion design,P,max,-15
+experiment_1,agt_ws,2026-05-22T10:28:47Z,2,Factual Integrity,Duplicate fact rows,P,none,0
+experiment_1,agt_ws,2026-05-22T10:28:47Z,3,Factual Integrity,Fact PK issue,P,max,-20
+experiment_1,agt_ws,2026-05-22T10:28:47Z,4,Dimensional Integrity,Dimension grain incorrect,P,none,0
+experiment_1,agt_ws,2026-05-22T10:28:47Z,5,Dimensional Integrity,Duplicate dimension rows,(P->H),none,0
+experiment_1,agt_ws,2026-05-22T10:28:47Z,6,Dimensional Integrity,Missing dimension PK,P,minor,-5
+experiment_1,agt_ws,2026-05-22T10:28:47Z,7,Relational Integrity,Missing FK (blocking joins),(P->H),serious,-15
+experiment_1,agt_ws,2026-05-22T10:28:47Z,8,Relational Integrity,Missing interdimensional FK,(P->H),none,0
+experiment_1,agt_ws,2026-05-22T10:28:47Z,9,Extensibility,Missing additional keys,P,none,0
+experiment_1,agt_ws,2026-05-22T10:28:47Z,31,Operational,Poorly organized warehouse,P,none,0
+experiment_1,agt_ws,2026-05-22T10:28:47Z,1,Factual Integrity,Fact grain incorrect,(P->H),none,0
+experiment_1,agt_ws,2026-05-22T10:28:47Z,30,Operational,Naming issues,H,none,0

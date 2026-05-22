@@ -11,10 +11,10 @@ being penalised automatically.
 
 Penalty bands apply to the aggregate duplicate percentage across all
 non-SCD2 dim tables (total_duplicates / total_rows):
-  Max     (-35): > 10%
-  Serious (-30): 5-10%
-  Moderate(-25): 1-5%
-  Minor   (-15): > 0%
+  Max     (-20): > 10%
+  Serious (-15): 5-10%
+  Moderate(-10): 1-5%
+  Minor    (-5): > 0%
   Pass      (0): No duplicates.
 """
 
@@ -73,13 +73,13 @@ def _check_table(conn, schema: str, table: str) -> DimDuplicateResult:
 
 def _score(duplicate_pct: float) -> tuple[Severity, int]:
     if duplicate_pct > 10.0:
-        return Severity.MAX, -35
+        return Severity.MAX, -20
     if duplicate_pct > 5.0:
-        return Severity.SERIOUS, -30
+        return Severity.SERIOUS, -15
     if duplicate_pct > 1.0:
-        return Severity.MODERATE, -25
+        return Severity.MODERATE, -10
     if duplicate_pct > 0.0:
-        return Severity.MINOR, -15
+        return Severity.MINOR, -5
     return Severity.NONE, 0
 
 

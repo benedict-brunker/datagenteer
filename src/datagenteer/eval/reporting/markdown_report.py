@@ -92,7 +92,7 @@ def _fmt_id3(detail: dict) -> str:
             continue
         pk_col = t.get("functional_pk_column") or ""
         pk_str = f"✓ ({pk_col})" if t.get("functional_pk") and pk_col else _yn(t.get("functional_pk"))
-        dbt = _yn(t.get("dbt_unique_key"))
+        dbt = "skipped" if t.get("dbt_check_skipped") else _yn(t.get("dbt_unique_key"))
         rows.append(
             f"| {t['schema']} | {t['table']} | {pk_str} | {dbt} | {_yn(t.get('postgres_constraint'))} |"
         )
@@ -160,18 +160,46 @@ def _fmt_id6(detail: dict) -> str:
 
 
 def _fmt_id7(detail: dict) -> str:
+    def _join_status(j: dict) -> str:
+        if j.get("join_via_sk"):
+            return "✓ SK"
+        if j.get("join_via_attr"):
+            cols = ", ".join(j.get("shared_attr_cols", []))
+            return f"✓ attr ({cols})"
+        if j.get("join_possible") is None:
+            return "— (PK unknown)"
+        return "✗"
+
     parts = []
     for s in detail.get("schemas", []):
         fact = s.get("fact_table", "—")
-        section = [f"**{s['schema']}** — fact table: `{fact}`"]
+        section = [f"**{s['schema']}** — primary fact: `{fact}`"]
         for w in s.get("warnings", []):
             section.append(f"> ⚠ {w}")
         section.append("")
-        rows = ["| FK Column | Dim Table | Join Possible |",
-                "|-----------|----------|--------------|"]
-        for j in s.get("mode_a_joins", []):
-            rows.append(f"| {j['fk_column']} | {j['dim_table']} | {_yn(j['join_possible'])} |")
-        section.extend(rows)
+
+        primary_joins = s.get("mode_a_joins", [])
+        if primary_joins:
+            rows = ["| Dim Table | Dim PK | Join Possible |",
+                    "|-----------|--------|--------------|"]
+            for j in primary_joins:
+                rows.append(
+                    f"| {j['dim_table']} | {j.get('dim_pk_col') or '—'} | {_join_status(j)} |"
+                )
+            section.extend(rows)
+
+        sec_joins = s.get("secondary_fact_joins", {})
+        for sec_fact, checks in sec_joins.items():
+            section.append("")
+            section.append(f"*Secondary fact `{sec_fact}` → dims (informational):*")
+            section.append("")
+            sec_rows = ["| Dim Table | Dim PK | Join Possible |",
+                        "|-----------|--------|--------------|"]
+            for j in checks:
+                sec_rows.append(
+                    f"| {j['dim_table']} | {j.get('dim_pk_col') or '—'} | {_join_status(j)} |"
+                )
+            section.extend(sec_rows)
 
         interdim = s.get("mode_b_interdim_paths_informational", [])
         if interdim:

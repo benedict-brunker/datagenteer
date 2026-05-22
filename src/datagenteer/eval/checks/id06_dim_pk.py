@@ -4,11 +4,11 @@ ID 6 — Missing dimension PK.
 Checks PK enforcement across all gold-layer dimension tables. Scoring is
 based on the worst combination of failures found across all dim tables:
 
-  Max     (-35): No dim table has a functional PK at all.
-  Serious (-30): At least one dim table lacks a functional PK.
-  Moderate(-25): All dim tables have functional PKs, but none has dbt
+  Max     (-20): No dim table has a functional PK at all.
+  Serious (-15): At least one dim table lacks a functional PK.
+  Moderate(-10): All dim tables have functional PKs, but none has dbt
                  unique_key enforcement (gold or silver layer).
-  Minor   (-20): All dim tables have functional PKs; at least one lacks
+  Minor    (-5): All dim tables have functional PKs; at least one lacks
                  dbt unique_key enforcement (even if others have it).
   Pass      (0): Every dim table has both a functional PK and dbt enforcement.
 
@@ -115,15 +115,15 @@ def _score(dim_results: list[DimPKResult]) -> tuple[Severity, int]:
     no_enforcement = [r for r in checked if not _dbt_enforced(r)]
 
     if len(no_functional) == len(dim_results):
-        return Severity.MAX, -35
+        return Severity.MAX, -20
     if no_functional:
-        return Severity.SERIOUS, -30
+        return Severity.SERIOUS, -15
     # All have functional PK — check dbt enforcement (gold or silver)
     if checked:
         if len(no_enforcement) == len(checked):
-            return Severity.MODERATE, -25
+            return Severity.MODERATE, -10
         if no_enforcement:
-            return Severity.MINOR, -20
+            return Severity.MINOR, -5
     return Severity.NONE, 0
 
 

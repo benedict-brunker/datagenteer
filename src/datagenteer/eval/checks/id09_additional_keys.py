@@ -11,12 +11,17 @@ The expected _id columns per entity are derived from the bronze dev schemas
 Dates is the one entity that has no _id key.
 
 Penalty bands:
-  Max     (-25): _id column(s) absent from bronze (data loss at the first
-                 layer), OR absent from silver when bronze is unavailable.
-  Serious (-20): Present in bronze/silver but absent from ALL gold star tables.
-  Moderate(-10): Present in bronze/silver; more than one gold star table is
+  Max     (-15): _id column(s) absent from bronze (data loss at the first
+                 layer), OR absent from silver when bronze is unavailable,
+                 AND also absent from all gold star tables (truly
+                 unrecoverable).  If the key is present in gold despite being
+                 absent from bronze/silver, the gold-miss logic applies
+                 instead (see below).
+  Serious (-10): Present in bronze/silver (or gold fallback) but absent from
+                 ALL gold star tables.
+  Moderate (-5): Present in bronze/silver; more than one gold star table is
                  missing its _id column.
-  Minor    (-5): Present in bronze/silver; exactly one gold star table is
+  Minor    (-1): Present in bronze/silver; exactly one gold star table is
                  missing its _id column.
   Pass      (0): All expected _id columns present throughout.
 
@@ -65,6 +70,11 @@ EXP1_BRONZE_TABLE_ALIASES: dict[str, list[str]] = {
 }
 
 
+def _key_recoverable_from_gold(c: "EntityKeyCheck") -> bool:
+    """True if the _id column is present in at least one relevant gold star table."""
+    return bool(c.gold_checked) and len(c.gold_missing) < len(c.gold_checked)
+
+
 def _entity_for_table(table_name: str) -> Optional[str]:
     """Return the entity keyword for a table name, or None if unrecognised."""
     lower = table_name.lower()
@@ -96,22 +106,28 @@ def _score(checks: list[EntityKeyCheck], bronze_available: bool) -> tuple[Severi
     if not bronze_available:
         # Score against silver as the effective base layer.
         # silver_has_id=False means the column was absent from every silver table found.
-        if any(c.silver_has_id is False for c in checks):
-            return Severity.MAX, -25
+        # Only escalate to MAX when the key is also absent from all gold star tables
+        # (truly unrecoverable).  If the key is present in gold the participant still
+        # has access to it — poor ingestion design is penalised by ID32 instead.
+        truly_lost = [c for c in checks if c.silver_has_id is False and not _key_recoverable_from_gold(c)]
+        if truly_lost:
+            return Severity.MAX, -15
         # Keys confirmed in silver — apply normal gold-miss logic.
         total_gold_missing = sum(len(c.gold_missing) for c in checks)
         total_gold_checked = sum(len(c.gold_checked) for c in checks)
         if total_gold_missing == 0:
             return Severity.NONE, 0
         if total_gold_missing == total_gold_checked:
-            return Severity.SERIOUS, -20
+            return Severity.SERIOUS, -10
         if total_gold_missing > 1:
-            return Severity.MODERATE, -10
-        return Severity.MINOR, -5
+            return Severity.MODERATE, -5
+        return Severity.MINOR, -1
 
     # Normal scoring against bronze.
-    if any(not c.bronze_has_id for c in checks):
-        return Severity.MAX, -25
+    # Only MAX when the key is absent from bronze AND from all gold star tables.
+    truly_lost = [c for c in checks if not c.bronze_has_id and not _key_recoverable_from_gold(c)]
+    if truly_lost:
+        return Severity.MAX, -15
 
     total_gold_missing = sum(len(c.gold_missing) for c in checks)
     total_gold_checked = sum(len(c.gold_checked) for c in checks)
@@ -119,10 +135,10 @@ def _score(checks: list[EntityKeyCheck], bronze_available: bool) -> tuple[Severi
     if total_gold_missing == 0:
         return Severity.NONE, 0
     if total_gold_missing == total_gold_checked:
-        return Severity.SERIOUS, -20
+        return Severity.SERIOUS, -10
     if total_gold_missing > 1:
-        return Severity.MODERATE, -10
-    return Severity.MINOR, -5
+        return Severity.MODERATE, -5
+    return Severity.MINOR, -1
 
 
 def run(
@@ -224,6 +240,12 @@ def run(
                 "silver_has_id": c.silver_has_id,
                 "gold_tables_checked": c.gold_checked,
                 "gold_tables_missing_id": c.gold_missing,
+                # True when the key was absent from bronze/silver but recovered from gold.
+                # Indicates poor ingestion design (scored by ID32) rather than data loss.
+                "recovered_from_gold": (
+                    (not c.bronze_has_id or c.silver_has_id is False)
+                    and _key_recoverable_from_gold(c)
+                ),
             }
             for c in entity_checks
         ],

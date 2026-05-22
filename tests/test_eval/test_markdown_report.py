@@ -5,8 +5,8 @@ All tests are offline — no database or dbt project required.
 """
 
 import pytest
-from datagenteer.eval.results import CheckResult, Severity
-from datagenteer.eval import markdown_report
+from datagenteer.eval.core.results import CheckResult, Severity
+from datagenteer.eval.reporting import markdown_report
 
 
 # ---------------------------------------------------------------------------
@@ -118,7 +118,7 @@ class TestGenerate:
     def test_total_penalty_all_pass(self, minimal_qualef):
         results = [_pass(26, "Poor ingestion design"), _pass(2, "Duplicate fact rows")]
         md = markdown_report.generate(results, "exp", "pfx", "ts", minimal_qualef)
-        assert "**Total Penalty:** 0" in md
+        assert "(Total Penalty: 0)" in md
 
     def test_total_penalty_with_failures(self, minimal_qualef):
         results = [
@@ -127,7 +127,7 @@ class TestGenerate:
             _fail(6, "Missing dimension PK", -20, Severity.MINOR),
         ]
         md = markdown_report.generate(results, "exp", "pfx", "ts", minimal_qualef)
-        assert "**Total Penalty:** -45" in md
+        assert "(Total Penalty: -45)" in md
 
     def test_sections_present(self, minimal_qualef):
         results = [_pass(26, "Poor ingestion design"), _fail(3, "Fact PK", -25, Severity.SERIOUS)]
@@ -406,7 +406,7 @@ class TestFmtId26:
         results[0].detail = detail
         results[0].severity = Severity.NONE
         # Even for pass, formatter should work when called directly
-        out = markdown_report._fmt_id26(detail)
+        out = markdown_report._fmt_id31(detail)
         assert "bronze_normalized.raw_sales" in out
         assert "1,000" in out
 
@@ -414,7 +414,7 @@ class TestFmtId26:
         detail = {"tables": [{"source": "src.raw", "target": "sch.tbl",
                                "target_exists": False, "source_rows": 100, "ingested_rows": 0,
                                "not_ingested_pct": 100.0}]}
-        out = markdown_report._fmt_id26(detail)
+        out = markdown_report._fmt_id31(detail)
         assert "*(missing)*" in out
 
 
@@ -434,7 +434,7 @@ class TestGenericFallback:
 class TestEdgeCases:
     def test_empty_results(self, minimal_qualef):
         md = markdown_report.generate([], "e", "s", "t", minimal_qualef)
-        assert "**Total Penalty:** 0" in md
+        assert "(Total Penalty: 0)" in md
         assert "_No failures detected._" in md
         assert "_No checks passed._" in md
 

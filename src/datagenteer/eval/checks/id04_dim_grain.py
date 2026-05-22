@@ -13,10 +13,10 @@ for human review rather than penalised (recorded as 'scd2_detected' in
 detail).
 
 Penalty bands (count of dim tables with incorrect grain):
-  Max     (-50): All dim tables have incorrect grain.
-  Serious (-45): At least 3 dim tables have incorrect grain.
-  Moderate(-40): At least 2 dim tables have incorrect grain.
-  Minor   (-35): At least 1 dim table has incorrect grain.
+  Max     (-25): All dim tables have incorrect grain.
+  Serious (-20): At least 3 dim tables have incorrect grain.
+  Moderate(-15): At least 2 dim tables have incorrect grain.
+  Minor   (-10): At least 1 dim table has incorrect grain.
   Pass      (0): All dim tables have correct grain.
 """
 
@@ -121,13 +121,13 @@ def _score(incorrect_count: int, total: int) -> tuple[Severity, int]:
     if total == 0:
         return Severity.NONE, 0
     if incorrect_count == total:
-        return Severity.MAX, -50
+        return Severity.MAX, -25
     if incorrect_count >= 3:
-        return Severity.SERIOUS, -45
+        return Severity.SERIOUS, -20
     if incorrect_count >= 2:
-        return Severity.MODERATE, -40
+        return Severity.MODERATE, -15
     if incorrect_count >= 1:
-        return Severity.MINOR, -35
+        return Severity.MINOR, -10
     return Severity.NONE, 0
 
 

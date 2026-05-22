@@ -4,8 +4,8 @@ ID 3 — Fact PK issue.
 Checks three levels of PK enforcement on the gold fact table, scored
 hierarchically from worst to least severe:
 
-  Max     (-35): No functional PK — no column with unique values exists.
-  Serious (-25): Functional PK exists but the dbt model does not declare
+  Max     (-20): No functional PK — no column with unique values exists.
+  Serious (-15): Functional PK exists but the dbt model does not declare
                  unique_key in its config block.
   Minor    (-1): Functional PK and dbt unique_key both present, but no
                  hard postgres PRIMARY KEY constraint enforces it.
@@ -121,14 +121,14 @@ def _score(r: FactPKResult) -> tuple[Severity, int]:
     if not r.found:
         return Severity.NONE, 0
     if not r.functional_pk:
-        return Severity.MAX, -35
+        return Severity.MAX, -20
     # dbt enforcement: satisfied if gold OR silver model declares unique_key.
     # Silver enforcement propagates downstream and is equally valid.
     if r.dbt_unique_key is True or r.silver_unique_key is True:
         pass  # dbt enforced — fall through to postgres constraint check
     elif r.dbt_unique_key is False:
         # Gold model found and lacks unique_key; silver doesn't rescue it.
-        return Severity.SERIOUS, -25
+        return Severity.SERIOUS, -15
     # else: dbt_unique_key is None (gold model not found) → skip dbt band
     if not r.postgres_constraint:
         return Severity.MINOR, -1

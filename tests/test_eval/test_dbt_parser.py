@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from datagenteer.eval.dbt_parser import (
+from datagenteer.eval.warehouse.dbt_parser import (
     parse_project,
     find_model,
     has_dbt_unique_key,

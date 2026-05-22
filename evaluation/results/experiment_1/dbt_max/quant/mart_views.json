@@ -1,0 +1,11 @@
+{
+  "mart_views": [
+    "first_time_customer_cohorts",
+    "loyalty_card_capture_rates",
+    "loyalty_card_reach",
+    "loyalty_tier_retention",
+    "monthly_sales",
+    "salesperson_capture_rates",
+    "top_spenders"
+  ]
+}

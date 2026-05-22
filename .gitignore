@@ -12,7 +12,6 @@ postgres_setup/data/
 *.log
 
 
-*Zone.Identifier
 
 # Virtual environments
 .venv/
@@ -56,6 +55,7 @@ outputs/logs/
 
 # Temp 
 ~$*
+*Zone.Identifier
 
 # Scrapbooks 
 loyalty_cards.ipynb
@@ -63,3 +63,7 @@ scrapbook.ipynb
 
 # Local configs 
 CLAUDE.md
+
+# Archives/deprecated 
+.archive/
+

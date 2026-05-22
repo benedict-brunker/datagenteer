@@ -37,6 +37,7 @@ __pycache__/
 .pypirc
 poetry.toml
 .claude
+CLAUDE.md
 
 # Data
 /data/
@@ -60,9 +61,6 @@ outputs/logs/
 # Scrapbooks 
 loyalty_cards.ipynb
 scrapbook.ipynb
-
-# Local configs 
-CLAUDE.md
 
 # Archives/deprecated 
 .archive/

@@ -1,6 +1,6 @@
 # Evaluation Summary — dbt_max
 
-**Experiment:** experiment_1 &nbsp; **Timestamp:** 2026-05-21T21:59:29Z &nbsp; **Score:** 479/500 &nbsp; (Total Penalty: -21)
+**Experiment:** experiment_1 &nbsp; **Timestamp:** 2026-05-23T01:29:43Z &nbsp; **Score:** 499/500 &nbsp; (Total Penalty: -1)
 
 ## Score Summary
 
@@ -11,7 +11,7 @@
 | 3 | Factual Integrity | Fact PK issue | MINOR | -1 |
 | 4 | Dimensional Integrity | Dimension grain incorrect | PASS | 0 |
 | 5 | Dimensional Integrity | Duplicate dimension rows | PASS | 0 |
-| 6 | Dimensional Integrity | Missing dimension PK | MINOR | -20 |
+| 6 | Dimensional Integrity | Missing dimension PK | PASS | 0 |
 | 7 | Relational Integrity | Missing FK (blocking joins) | PASS | 0 |
 | 8 | Relational Integrity | Missing interdimensional FK | PASS | 0 |
 | 9 | Extensibility | Missing additional keys | PASS | 0 |
@@ -29,29 +29,6 @@
 |--------|-------|--------------|----------------|-------------------|
 | dbt_max_gold | sales | ✓ (sales_sk) | ✓ | ✗ |
 | dbt_max_gold | loyalty_card_events | ✓ (event_sk) | ✓ | ✗ |
-
----
-
-### [ID 6] Missing dimension PK — MINOR (-20)
-
-> *At least one dimensions table doesn't have PK enforcement*
-
-**dbt_max_gold**
-> ⚠ Secondary fact tables detected in dbt_max_gold: ['loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.
-> ⚠ Unclassified relations in dbt_max_gold: ['product_variety_demand', 'q1_n', 'quarterly_store_performance', 'salesperson_performance']. These may be mart views or indicate naming convention issues (see ID 25).
-
-| Table | Functional PK | dbt unique\_key | Postgres Constraint |
-|-------|--------------|----------------|-------------------|
-| campaigns | ✓ (campaign_sk) | ✓ | ✗ |
-| customers | ✓ (customer_sk) | ✓ | ✗ |
-| dates | ✓ (date_sk) | ✓ | ✗ |
-| loyalty_card_capture_rates | ✓ | ✗ | ✗ |
-| loyalty_card_reach | ✓ | ✗ | ✗ |
-| loyalty_cards | ✓ (loyalty_card_sk) | ✓ | ✗ |
-| loyalty_tier_retention | ✓ | ✗ | ✗ |
-| products | ✓ (product_sk) | ✓ | ✗ |
-| salespersons | ✓ (salesperson_sk) | ✓ | ✗ |
-| stores | ✓ (store_sk) | ✓ | ✗ |
 
 ## Signals for Human Review
 
@@ -108,6 +85,7 @@
 - [ID 2] Duplicate fact rows
 - [ID 4] Dimension grain incorrect
 - [ID 5] Duplicate dimension rows
+- [ID 6] Missing dimension PK
 - [ID 7] Missing FK (blocking joins)
 - [ID 8] Missing interdimensional FK
 - [ID 9] Missing additional keys

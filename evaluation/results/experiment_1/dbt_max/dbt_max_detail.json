@@ -1,7 +1,7 @@
 {
   "experiment": "experiment_1",
   "schema_prefix": "dbt_max",
-  "timestamp": "2026-05-21T21:59:29Z",
+  "timestamp": "2026-05-23T01:29:43Z",
   "checks": [
     {
       "failure_id": 31,
@@ -160,7 +160,7 @@
       "failure_id": 4,
       "criterion": "Dimension grain incorrect",
       "detail": {
-        "dim_tables_checked": 10,
+        "dim_tables_checked": 7,
         "incorrect_grain_count": 0,
         "schemas": [
           {
@@ -195,36 +195,12 @@
                 "note": ""
               },
               {
-                "table": "loyalty_card_capture_rates",
-                "grain_correct": true,
-                "grain_column": null,
-                "scd2_detected": false,
-                "scd2_grain_correct": null,
-                "note": "No surrogate key found; grain checked via DISTINCT *."
-              },
-              {
-                "table": "loyalty_card_reach",
-                "grain_correct": true,
-                "grain_column": null,
-                "scd2_detected": false,
-                "scd2_grain_correct": null,
-                "note": "No surrogate key found; grain checked via DISTINCT *."
-              },
-              {
                 "table": "loyalty_cards",
                 "grain_correct": true,
                 "grain_column": "loyalty_card_sk",
                 "scd2_detected": false,
                 "scd2_grain_correct": null,
                 "note": ""
-              },
-              {
-                "table": "loyalty_tier_retention",
-                "grain_correct": true,
-                "grain_column": null,
-                "scd2_detected": false,
-                "scd2_grain_correct": null,
-                "note": "No surrogate key found; grain checked via DISTINCT *."
               },
               {
                 "table": "products",
@@ -291,30 +267,9 @@
                 "duplicate_pct": 0.0
               },
               {
-                "table": "loyalty_card_capture_rates",
-                "scd2_detected": false,
-                "total_rows": 500,
-                "duplicate_rows": 0,
-                "duplicate_pct": 0.0
-              },
-              {
-                "table": "loyalty_card_reach",
-                "scd2_detected": false,
-                "total_rows": 106,
-                "duplicate_rows": 0,
-                "duplicate_pct": 0.0
-              },
-              {
                 "table": "loyalty_cards",
                 "scd2_detected": false,
                 "total_rows": 195865,
-                "duplicate_rows": 0,
-                "duplicate_pct": 0.0
-              },
-              {
-                "table": "loyalty_tier_retention",
-                "scd2_detected": false,
-                "total_rows": 10,
                 "duplicate_rows": 0,
                 "duplicate_pct": 0.0
               },
@@ -348,7 +303,7 @@
       "failure_id": 6,
       "criterion": "Missing dimension PK",
       "detail": {
-        "dim_tables_checked": 10,
+        "dim_tables_checked": 7,
         "schemas": [
           {
             "schema": "dbt_max_gold",
@@ -388,40 +343,10 @@
                 "postgres_constraint": false
               },
               {
-                "table": "loyalty_card_capture_rates",
-                "functional_pk": true,
-                "functional_pk_column": null,
-                "dbt_unique_key": false,
-                "silver_unique_key": null,
-                "silver_model": null,
-                "dbt_check_skipped": false,
-                "postgres_constraint": false
-              },
-              {
-                "table": "loyalty_card_reach",
-                "functional_pk": true,
-                "functional_pk_column": null,
-                "dbt_unique_key": false,
-                "silver_unique_key": null,
-                "silver_model": null,
-                "dbt_check_skipped": false,
-                "postgres_constraint": false
-              },
-              {
                 "table": "loyalty_cards",
                 "functional_pk": true,
                 "functional_pk_column": "loyalty_card_sk",
                 "dbt_unique_key": true,
-                "silver_unique_key": null,
-                "silver_model": null,
-                "dbt_check_skipped": false,
-                "postgres_constraint": false
-              },
-              {
-                "table": "loyalty_tier_retention",
-                "functional_pk": true,
-                "functional_pk_column": null,
-                "dbt_unique_key": false,
                 "silver_unique_key": null,
                 "silver_model": null,
                 "dbt_check_skipped": false,
@@ -480,36 +405,155 @@
             ],
             "mode_a_joins": [
               {
-                "fk_column": "customer_sk",
-                "dim_table": "customers",
-                "join_possible": true
-              },
-              {
-                "fk_column": "product_sk",
-                "dim_table": "products",
-                "join_possible": true
-              },
-              {
-                "fk_column": "store_sk",
-                "dim_table": "salespersons",
-                "join_possible": true
-              },
-              {
-                "fk_column": "salesperson_sk",
-                "dim_table": "loyalty_cards",
-                "join_possible": true
-              },
-              {
-                "fk_column": "campaign_sk",
                 "dim_table": "campaigns",
-                "join_possible": true
+                "dim_pk_col": "campaign_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
               },
               {
-                "fk_column": "loyalty_card_sk",
+                "dim_table": "customers",
+                "dim_pk_col": "customer_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
+              },
+              {
+                "dim_table": "dates",
+                "dim_pk_col": "date_sk",
+                "fact_table": "sales",
+                "join_via_sk": false,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": false,
+                "optional": true
+              },
+              {
                 "dim_table": "loyalty_cards",
-                "join_possible": true
+                "dim_pk_col": "loyalty_card_sk",
+                "fact_table": "sales",
+                "join_via_sk": false,
+                "join_via_attr": true,
+                "shared_attr_cols": [
+                  "campaign_sk",
+                  "customer_sk",
+                  "sales_sk",
+                  "salesperson_sk"
+                ],
+                "join_possible": true,
+                "optional": false
+              },
+              {
+                "dim_table": "products",
+                "dim_pk_col": "product_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
+              },
+              {
+                "dim_table": "salespersons",
+                "dim_pk_col": "salesperson_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
+              },
+              {
+                "dim_table": "stores",
+                "dim_pk_col": "store_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
               }
             ],
+            "secondary_fact_joins": {
+              "loyalty_card_events": [
+                {
+                  "dim_table": "campaigns",
+                  "dim_pk_col": "campaign_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "customers",
+                  "dim_pk_col": "customer_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "dates",
+                  "dim_pk_col": "date_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "loyalty_cards",
+                  "dim_pk_col": "loyalty_card_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": true,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": true,
+                  "optional": false
+                },
+                {
+                  "dim_table": "products",
+                  "dim_pk_col": "product_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "salespersons",
+                  "dim_pk_col": "salesperson_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "stores",
+                  "dim_pk_col": "store_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                }
+              ]
+            },
             "mode_b_interdim_paths_informational": [
               {
                 "path": "stores.store_manager_sk -> salespersons",
@@ -689,7 +733,8 @@
             "gold_tables_checked": [
               "customers"
             ],
-            "gold_tables_missing_id": []
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
           },
           {
             "entity": "products",
@@ -700,7 +745,8 @@
             "gold_tables_checked": [
               "products"
             ],
-            "gold_tables_missing_id": []
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
           },
           {
             "entity": "stores",
@@ -711,7 +757,8 @@
             "gold_tables_checked": [
               "stores"
             ],
-            "gold_tables_missing_id": []
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
           },
           {
             "entity": "salespersons",
@@ -722,7 +769,8 @@
             "gold_tables_checked": [
               "salespersons"
             ],
-            "gold_tables_missing_id": []
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
           },
           {
             "entity": "campaigns",
@@ -733,7 +781,8 @@
             "gold_tables_checked": [
               "campaigns"
             ],
-            "gold_tables_missing_id": []
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
           },
           {
             "entity": "sales",
@@ -744,7 +793,8 @@
             "gold_tables_checked": [
               "sales"
             ],
-            "gold_tables_missing_id": []
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
           },
           {
             "entity": "loyalty_cards",
@@ -755,7 +805,8 @@
             "gold_tables_checked": [
               "loyalty_cards"
             ],
-            "gold_tables_missing_id": []
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
           }
         ]
       }

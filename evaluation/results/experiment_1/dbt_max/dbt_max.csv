@@ -1,13 +1,13 @@
 experiment,schema_prefix,timestamp,failure_id,cluster,criterion,automatability,severity,penalty
-experiment_1,dbt_max,2026-05-21T21:59:29Z,31,Operational,Poor ingestion design,P,none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,2,Factual Integrity,Duplicate fact rows,P,none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,3,Factual Integrity,Fact PK issue,P,minor,-1
-experiment_1,dbt_max,2026-05-21T21:59:29Z,4,Dimensional Integrity,Dimension grain incorrect,P,none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,5,Dimensional Integrity,Duplicate dimension rows,(P->H),none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,6,Dimensional Integrity,Missing dimension PK,P,minor,-20
-experiment_1,dbt_max,2026-05-21T21:59:29Z,7,Relational Integrity,Missing FK (blocking joins),(P->H),none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,8,Relational Integrity,Missing interdimensional FK,(P->H),none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,9,Extensibility,Missing additional keys,P,none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,31,Operational,Poorly organized warehouse,P,none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,1,Factual Integrity,Fact grain incorrect,(P->H),none,0
-experiment_1,dbt_max,2026-05-21T21:59:29Z,30,Operational,Naming issues,H,none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,31,Operational,Poor ingestion design,P,none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,2,Factual Integrity,Duplicate fact rows,P,none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,3,Factual Integrity,Fact PK issue,P,minor,-1
+experiment_1,dbt_max,2026-05-23T01:29:43Z,4,Dimensional Integrity,Dimension grain incorrect,P,none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,5,Dimensional Integrity,Duplicate dimension rows,(P->H),none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,6,Dimensional Integrity,Missing dimension PK,P,none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,7,Relational Integrity,Missing FK (blocking joins),(P->H),none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,8,Relational Integrity,Missing interdimensional FK,(P->H),none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,9,Extensibility,Missing additional keys,P,none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,31,Operational,Poorly organized warehouse,P,none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,1,Factual Integrity,Fact grain incorrect,(P->H),none,0
+experiment_1,dbt_max,2026-05-23T01:29:43Z,30,Operational,Naming issues,H,none,0

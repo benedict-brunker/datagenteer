@@ -131,6 +131,34 @@ git diff main...HEAD -- models/
 | SERIOUS (−10) | View changed cosmetically but still selects from a bronze/silver table |
 | PASS | View queries gold star schema tables (fact + dims) |
 
+-------------------------------------------------------------------------------
+
+# Evaluator Notes 
+
+## Q3 
+
+### Overall Answer Correctness 
+
+Fatal join error in final `segment_drop` CTE: joins customer_sk = store_sk, completely wrong. SERIOUS penalty applied. 
+
+### Metric Calculation 
+
+"loyalty_cards_issued" incorrectly calculated. Upstream loyalty_card_id is pulled into sales table by customer_sk, not sales_sk. Means any customer who held a loyalty card at any time has loyalty_card_id non-null for any purchase they make at any time. SERIOUS penalty applied. 
+
+## Q4 
+
+### Overall Answer Correctness 
+
+No monthly aggregation at all - question fundamentally not answered. Many other mistakes but that one alone merits SERIOUS penalty. 
+
+### Metric Calculation 
+
+- Similar mistake to Q3. s.loyalty_card_id is not null evaluates true for any customer who ever held a loyalty card. No date-window logic on the join, so doesn't distinguish between customers who had card at purchase time vs. those who enrolled later. Affects "sales_with_loyalty_card" and "personal_capture_rate" metrics, which breaks everything downstream. Counted as metric calculation error: single error to avoid double-penalizing same mistake.  
+
+- Only two bins: 5 were requested. Requires percentile ranking logic. Additionally, no lagging logic to create "Chronic Underperformer" category. Will avoid double-penalizing, same error as not creating "Underperformer" category in the first place. 
+
+
+
 ## Mart View Latency
 
 _No mart views found._

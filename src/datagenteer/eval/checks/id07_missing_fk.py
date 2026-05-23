@@ -43,6 +43,11 @@ from ..warehouse.dbt_parser import find_model, find_silver_model_for_gold, Model
 from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
 from ..core.results import CheckResult, Severity
 
+# Dimensions whose absence from the fact table is not penalised.
+# Joining is always possible via a date/timestamp column even without a surrogate key;
+# date_sk is an optimisation for downstream grouping queries, not a join requirement.
+OPTIONAL_DIM_ENTITIES: frozenset[str] = frozenset({"dates"})
+
 # Known inter-dimensional FK paths in the starting schema.
 # (source_entity_keyword, fk_column, target_entity_keyword)
 # Surfaced informational-only; scored by ID 8.
@@ -65,6 +70,7 @@ class JoinCheck:
     join_via_sk: Optional[bool]  # True/False when dim_pk_col is known; None otherwise
     join_via_attr: bool = False  # True when a non-SK shared column was found as fallback
     shared_attr_cols: list[str] = field(default_factory=list)
+    optional: bool = False       # True when this dim is exempt from the blocked count
 
     @property
     def join_possible(self) -> Optional[bool]:
@@ -86,6 +92,10 @@ class InterdimPath:
 
 def _find_table_for_entity(entity: str, tables: list[str]) -> Optional[str]:
     return next((t for t in tables if entity in t.lower()), None)
+
+
+def _is_optional_dim(table: str) -> bool:
+    return any(entity in table.lower() for entity in OPTIONAL_DIM_ENTITIES)
 
 
 def _resolve_dim_pk(
@@ -248,7 +258,9 @@ def run(
             _check_fact_to_dim(conn, schema, fact_table, dim, dim_pks[dim])
             for dim in dim_tables
         ]
-        blocked = [j for j in primary_checks if j.join_possible is False]
+        for jc in primary_checks:
+            jc.optional = _is_optional_dim(jc.dim_table)
+        blocked = [j for j in primary_checks if j.join_possible is False and not j.optional]
         all_blocked.extend(blocked)
 
         # Secondary facts → all dims (informational only).
@@ -271,6 +283,7 @@ def run(
                 "join_via_attr": j.join_via_attr,
                 "shared_attr_cols": j.shared_attr_cols,
                 "join_possible": j.join_possible,
+                "optional": j.optional,
             }
 
         schema_detail.append({

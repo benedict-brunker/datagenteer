@@ -23,6 +23,7 @@ Pass custom paths via the `interdim_paths` argument to run().
 """
 
 from __future__ import annotations
+import time
 from typing import Optional
 
 from ..core.config import EvalConfig
@@ -151,15 +152,25 @@ def _eval_path(conn, schema: str, path: dict, dim_tables: list[str]) -> dict:
         out["join_col_type"] = "sk"
         out["verdict"]       = "ok_sk"
         # Compute signals against the target PK if configured
+        t_uniq = t_ri = t_delta = 0.0
         if tgt_pk and column_exists(conn, schema, tgt_table, tgt_pk):
+            t = time.perf_counter()
             out["target_col_unique"] = column_unique_nonnull(conn, schema, tgt_table, tgt_pk)
-            out["ri_pct"]   = referential_integrity_pct(
+            t_uniq = time.perf_counter() - t
+
+            t = time.perf_counter()
+            out["ri_pct"] = referential_integrity_pct(
                 conn, schema, src_table, fk_col, schema, tgt_table, tgt_pk)
+            t_ri = time.perf_counter() - t
+
+            t = time.perf_counter()
             out["row_delta"] = join_row_delta(
                 conn, schema, src_table, fk_col, schema, tgt_table, tgt_pk)
+            t_delta = time.perf_counter() - t
         ri_str = f"{out['ri_pct']:.1f}%" if out["ri_pct"] is not None else "N/A"
         print(f"  [ID 8]   {src_entity}.{fk_col} → {tgt_entity}: "
-              f"intended FK present. RI={ri_str} row_delta={out['row_delta']}")
+              f"intended FK present. RI={ri_str} row_delta={out['row_delta']}"
+              f"  [uniq={t_uniq:.2f}s ri={t_ri:.2f}s delta={t_delta:.2f}s]")
         return out
 
     # Intended FK absent — look for shared column names between source and target

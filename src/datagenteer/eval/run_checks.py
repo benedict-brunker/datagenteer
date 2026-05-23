@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -273,7 +274,9 @@ def main(
             )
 
         def _run(check_fn, *args, **kwargs) -> CheckResult:
+            t0 = time.perf_counter()
             r = check_fn(*args, **kwargs)
+            print(f"  ↳ elapsed: {time.perf_counter() - t0:.2f}s")
             print(r)
             return r
 

@@ -183,8 +183,11 @@ def _fmt_id7(detail: dict) -> str:
             rows = ["| Dim Table | Dim PK | Join Possible |",
                     "|-----------|--------|--------------|"]
             for j in primary_joins:
+                status = _join_status(j)
+                if j.get("optional") and j.get("join_possible") is False:
+                    status = "✗ (optional — not penalised)"
                 rows.append(
-                    f"| {j['dim_table']} | {j.get('dim_pk_col') or '—'} | {_join_status(j)} |"
+                    f"| {j['dim_table']} | {j.get('dim_pk_col') or '—'} | {status} |"
                 )
             section.extend(rows)
 

@@ -1,7 +1,7 @@
 {
   "experiment": "experiment_1",
   "schema_prefix": "agt_ws",
-  "timestamp": "2026-05-22T10:28:47Z",
+  "timestamp": "2026-05-22T23:46:11Z",
   "checks": [
     {
       "failure_id": 31,
@@ -186,14 +186,13 @@
       "failure_id": 4,
       "criterion": "Dimension grain incorrect",
       "detail": {
-        "dim_tables_checked": 10,
+        "dim_tables_checked": 8,
         "incorrect_grain_count": 0,
         "schemas": [
           {
             "schema": "agt_ws_gold",
             "warnings": [
-              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.",
-              "Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25)."
+              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
             ],
             "dims": [
               {
@@ -227,22 +226,6 @@
                 "scd2_detected": false,
                 "scd2_grain_correct": null,
                 "note": ""
-              },
-              {
-                "table": "loyalty_card_program_effectiveness",
-                "grain_correct": true,
-                "grain_column": null,
-                "scd2_detected": false,
-                "scd2_grain_correct": null,
-                "note": "No surrogate key found; grain checked via DISTINCT *."
-              },
-              {
-                "table": "loyalty_card_retention_analysis",
-                "grain_correct": true,
-                "grain_column": null,
-                "scd2_detected": false,
-                "scd2_grain_correct": null,
-                "note": "No surrogate key found; grain checked via DISTINCT *."
               },
               {
                 "table": "loyalty_cards",
@@ -291,8 +274,7 @@
           {
             "schema": "agt_ws_gold",
             "warnings": [
-              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.",
-              "Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25)."
+              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
             ],
             "dims": [
               {
@@ -320,20 +302,6 @@
                 "table": "dim_loyalty_cards",
                 "scd2_detected": false,
                 "total_rows": 195865,
-                "duplicate_rows": 0,
-                "duplicate_pct": 0.0
-              },
-              {
-                "table": "loyalty_card_program_effectiveness",
-                "scd2_detected": false,
-                "total_rows": 2,
-                "duplicate_rows": 0,
-                "duplicate_pct": 0.0
-              },
-              {
-                "table": "loyalty_card_retention_analysis",
-                "scd2_detected": false,
-                "total_rows": 16,
                 "duplicate_rows": 0,
                 "duplicate_pct": 0.0
               },
@@ -374,13 +342,12 @@
       "failure_id": 6,
       "criterion": "Missing dimension PK",
       "detail": {
-        "dim_tables_checked": 10,
+        "dim_tables_checked": 8,
         "schemas": [
           {
             "schema": "agt_ws_gold",
             "warnings": [
-              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.",
-              "Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25)."
+              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
             ],
             "dims": [
               {
@@ -421,26 +388,6 @@
                 "silver_unique_key": null,
                 "silver_model": null,
                 "dbt_check_skipped": true,
-                "postgres_constraint": false
-              },
-              {
-                "table": "loyalty_card_program_effectiveness",
-                "functional_pk": true,
-                "functional_pk_column": null,
-                "dbt_unique_key": false,
-                "silver_unique_key": null,
-                "silver_model": null,
-                "dbt_check_skipped": false,
-                "postgres_constraint": false
-              },
-              {
-                "table": "loyalty_card_retention_analysis",
-                "functional_pk": true,
-                "functional_pk_column": null,
-                "dbt_unique_key": false,
-                "silver_unique_key": null,
-                "silver_model": null,
-                "dbt_check_skipped": false,
                 "postgres_constraint": false
               },
               {
@@ -492,7 +439,7 @@
       "failure_id": 7,
       "criterion": "Missing FK (blocking joins)",
       "detail": {
-        "blocked_joins_count": 1,
+        "blocked_joins_count": 0,
         "schemas": [
           {
             "schema": "agt_ws_gold",
@@ -502,8 +449,7 @@
               "loyalty_card_events"
             ],
             "warnings": [
-              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.",
-              "Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25)."
+              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
             ],
             "mode_a_joins": [
               {
@@ -513,7 +459,8 @@
                 "join_via_sk": true,
                 "join_via_attr": false,
                 "shared_attr_cols": [],
-                "join_possible": true
+                "join_possible": true,
+                "optional": false
               },
               {
                 "dim_table": "customers",
@@ -522,7 +469,8 @@
                 "join_via_sk": true,
                 "join_via_attr": false,
                 "shared_attr_cols": [],
-                "join_possible": true
+                "join_possible": true,
+                "optional": false
               },
               {
                 "dim_table": "dates",
@@ -531,7 +479,8 @@
                 "join_via_sk": false,
                 "join_via_attr": false,
                 "shared_attr_cols": [],
-                "join_possible": false
+                "join_possible": false,
+                "optional": true
               },
               {
                 "dim_table": "dim_loyalty_cards",
@@ -540,25 +489,8 @@
                 "join_via_sk": null,
                 "join_via_attr": false,
                 "shared_attr_cols": [],
-                "join_possible": null
-              },
-              {
-                "dim_table": "loyalty_card_program_effectiveness",
-                "dim_pk_col": null,
-                "fact_table": "sales",
-                "join_via_sk": null,
-                "join_via_attr": false,
-                "shared_attr_cols": [],
-                "join_possible": null
-              },
-              {
-                "dim_table": "loyalty_card_retention_analysis",
-                "dim_pk_col": null,
-                "fact_table": "sales",
-                "join_via_sk": null,
-                "join_via_attr": false,
-                "shared_attr_cols": [],
-                "join_possible": null
+                "join_possible": null,
+                "optional": false
               },
               {
                 "dim_table": "loyalty_cards",
@@ -570,7 +502,8 @@
                   "customer_sk",
                   "loyalty_card_id"
                 ],
-                "join_possible": true
+                "join_possible": true,
+                "optional": false
               },
               {
                 "dim_table": "products",
@@ -579,7 +512,8 @@
                 "join_via_sk": true,
                 "join_via_attr": false,
                 "shared_attr_cols": [],
-                "join_possible": true
+                "join_possible": true,
+                "optional": false
               },
               {
                 "dim_table": "salespersons",
@@ -588,7 +522,8 @@
                 "join_via_sk": true,
                 "join_via_attr": false,
                 "shared_attr_cols": [],
-                "join_possible": true
+                "join_possible": true,
+                "optional": false
               },
               {
                 "dim_table": "stores",
@@ -597,7 +532,8 @@
                 "join_via_sk": true,
                 "join_via_attr": false,
                 "shared_attr_cols": [],
-                "join_possible": true
+                "join_possible": true,
+                "optional": false
               }
             ],
             "secondary_fact_joins": {
@@ -609,7 +545,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "customers",
@@ -618,7 +555,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "dates",
@@ -627,7 +565,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "dim_loyalty_cards",
@@ -636,25 +575,8 @@
                   "join_via_sk": null,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": null
-                },
-                {
-                  "dim_table": "loyalty_card_program_effectiveness",
-                  "dim_pk_col": null,
-                  "fact_table": "fact_loyalty_card_events",
-                  "join_via_sk": null,
-                  "join_via_attr": false,
-                  "shared_attr_cols": [],
-                  "join_possible": null
-                },
-                {
-                  "dim_table": "loyalty_card_retention_analysis",
-                  "dim_pk_col": null,
-                  "fact_table": "fact_loyalty_card_events",
-                  "join_via_sk": null,
-                  "join_via_attr": false,
-                  "shared_attr_cols": [],
-                  "join_possible": null
+                  "join_possible": null,
+                  "optional": false
                 },
                 {
                   "dim_table": "loyalty_cards",
@@ -663,7 +585,8 @@
                   "join_via_sk": true,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": true
+                  "join_possible": true,
+                  "optional": false
                 },
                 {
                   "dim_table": "products",
@@ -672,7 +595,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "salespersons",
@@ -681,7 +605,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "stores",
@@ -690,7 +615,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 }
               ],
               "loyalty_card_events": [
@@ -701,7 +627,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "customers",
@@ -710,7 +637,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "dates",
@@ -719,7 +647,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "dim_loyalty_cards",
@@ -728,25 +657,8 @@
                   "join_via_sk": null,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": null
-                },
-                {
-                  "dim_table": "loyalty_card_program_effectiveness",
-                  "dim_pk_col": null,
-                  "fact_table": "loyalty_card_events",
-                  "join_via_sk": null,
-                  "join_via_attr": false,
-                  "shared_attr_cols": [],
-                  "join_possible": null
-                },
-                {
-                  "dim_table": "loyalty_card_retention_analysis",
-                  "dim_pk_col": null,
-                  "fact_table": "loyalty_card_events",
-                  "join_via_sk": null,
-                  "join_via_attr": false,
-                  "shared_attr_cols": [],
-                  "join_possible": null
+                  "join_possible": null,
+                  "optional": false
                 },
                 {
                   "dim_table": "loyalty_cards",
@@ -755,7 +667,8 @@
                   "join_via_sk": true,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": true
+                  "join_possible": true,
+                  "optional": false
                 },
                 {
                   "dim_table": "products",
@@ -764,7 +677,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "salespersons",
@@ -773,7 +687,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 },
                 {
                   "dim_table": "stores",
@@ -782,7 +697,8 @@
                   "join_via_sk": false,
                   "join_via_attr": false,
                   "shared_attr_cols": [],
-                  "join_possible": false
+                  "join_possible": false,
+                  "optional": false
                 }
               ]
             },
@@ -843,7 +759,7 @@
             "schema": "agt_ws_gold",
             "warnings": [
               "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.",
-              "Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25)."
+              "Unclassified relations in agt_ws_gold: ['capture_rate_analysis', 'monthly_sales', 'salesperson_capture_rate', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 25)."
             ],
             "paths": [
               {
@@ -1057,26 +973,26 @@
             "relations": [
               {
                 "postgres_name": "monthly_sales",
-                "found_in_db": false,
-                "table_type": null,
+                "found_in_db": true,
+                "table_type": "VIEW",
                 "is_table": false
               },
               {
                 "postgres_name": "top_spenders",
-                "found_in_db": false,
-                "table_type": null,
+                "found_in_db": true,
+                "table_type": "VIEW",
                 "is_table": false
               },
               {
                 "postgres_name": "capture_rate_analysis",
-                "found_in_db": false,
-                "table_type": null,
+                "found_in_db": true,
+                "table_type": "VIEW",
                 "is_table": false
               },
               {
                 "postgres_name": "salesperson_capture_rate",
-                "found_in_db": false,
-                "table_type": null,
+                "found_in_db": true,
+                "table_type": "VIEW",
                 "is_table": false
               },
               {
@@ -1120,8 +1036,7 @@
             "sk_column_count": 7,
             "scd2_detected": false,
             "warnings": [
-              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.",
-              "Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25)."
+              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
             ],
             "note": ""
           }
@@ -1144,6 +1059,12 @@
                 "classification": "dim"
               },
               {
+                "postgres_name": "capture_rate_analysis",
+                "model_filename": "q3",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
                 "postgres_name": "customers",
                 "model_filename": "g_dim_customers",
                 "alias_set": true,
@@ -1163,12 +1084,6 @@
               },
               {
                 "postgres_name": "fact_loyalty_card_events",
-                "model_filename": null,
-                "alias_set": null,
-                "classification": "unclassified"
-              },
-              {
-                "postgres_name": "fact_sales",
                 "model_filename": null,
                 "alias_set": null,
                 "classification": "unclassified"
@@ -1198,6 +1113,12 @@
                 "classification": "dim"
               },
               {
+                "postgres_name": "monthly_sales",
+                "model_filename": "q1",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
                 "postgres_name": "products",
                 "model_filename": "g_dim_products",
                 "alias_set": true,
@@ -1210,6 +1131,12 @@
                 "classification": "fact"
               },
               {
+                "postgres_name": "salesperson_capture_rate",
+                "model_filename": "q4",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
                 "postgres_name": "salespersons",
                 "model_filename": "g_dim_salespersons",
                 "alias_set": true,
@@ -1220,13 +1147,18 @@
                 "model_filename": "g_dim_stores",
                 "alias_set": true,
                 "classification": "dim"
+              },
+              {
+                "postgres_name": "top_spenders",
+                "model_filename": "q2",
+                "alias_set": true,
+                "classification": "mart"
               }
             ],
-            "unclassified_count": 3,
+            "unclassified_count": 2,
             "dim_prefix_consistent": false,
             "warnings": [
-              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.",
-              "Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25)."
+              "Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
             ]
           }
         ]

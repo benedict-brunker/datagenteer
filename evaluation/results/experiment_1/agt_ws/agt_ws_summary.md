@@ -1,6 +1,6 @@
 # Evaluation Summary — agt_ws
 
-**Experiment:** experiment_1 &nbsp; **Timestamp:** 2026-05-22T10:28:47Z &nbsp; **Score:** 445/500 &nbsp; (Total Penalty: -55)
+**Experiment:** experiment_1 &nbsp; **Timestamp:** 2026-05-22T23:46:11Z &nbsp; **Score:** 465/500 &nbsp; (Total Penalty: -35)
 
 ## Score Summary
 
@@ -11,8 +11,8 @@
 | 3 | Factual Integrity | Fact PK issue | MAX | -20 |
 | 4 | Dimensional Integrity | Dimension grain incorrect | PASS | 0 |
 | 5 | Dimensional Integrity | Duplicate dimension rows | PASS | 0 |
-| 6 | Dimensional Integrity | Missing dimension PK | MINOR | -5 |
-| 7 | Relational Integrity | Missing FK (blocking joins) | SERIOUS | -15 |
+| 6 | Dimensional Integrity | Missing dimension PK | PASS | 0 |
+| 7 | Relational Integrity | Missing FK (blocking joins) | PASS | 0 |
 | 8 | Relational Integrity | Missing interdimensional FK | PASS | 0 |
 | 9 | Extensibility | Missing additional keys | PASS | 0 |
 | 30 | Operational | Naming issues | SIGNAL | 0 |
@@ -30,93 +30,6 @@
 | agt_ws_gold | sales | ✗ | ✓ | ✗ |
 | agt_ws_gold | fact_loyalty_card_events | ✓ (event_sk) | skipped | ✗ |
 | agt_ws_gold | loyalty_card_events | ✓ (event_sk) | ✓ | ✗ |
-
----
-
-### [ID 6] Missing dimension PK — MINOR (-5)
-
-> *At least one dimensions table doesn't have PK enforcement*
-
-**agt_ws_gold**
-> ⚠ Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.
-> ⚠ Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25).
-
-| Table | Functional PK | dbt unique\_key | Postgres Constraint |
-|-------|--------------|----------------|-------------------|
-| campaigns | ✓ (campaign_sk) | ✓ | ✗ |
-| customers | ✓ (customer_sk) | ✓ | ✗ |
-| dates | ✓ (date_sk) | ✓ | ✗ |
-| dim_loyalty_cards | ✓ (loyalty_card_sk) | — | ✗ |
-| loyalty_card_program_effectiveness | ✓ | ✗ | ✗ |
-| loyalty_card_retention_analysis | ✓ | ✗ | ✗ |
-| loyalty_cards | ✓ (loyalty_card_sk) | ✓ | ✗ |
-| products | ✓ (product_sk) | ✓ | ✗ |
-| salespersons | ✓ (salesperson_sk) | ✓ | ✗ |
-| stores | ✓ (store_sk) | ✓ | ✗ |
-
----
-
-### [ID 7] Missing FK (blocking joins) — SERIOUS (-15)
-
-> *At least one potential join is blocked by a missing FK*
-
-**agt_ws_gold** — primary fact: `sales`
-> ⚠ Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.
-> ⚠ Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25).
-
-| Dim Table | Dim PK | Join Possible |
-|-----------|--------|--------------|
-| campaigns | campaign_sk | ✓ SK |
-| customers | customer_sk | ✓ SK |
-| dates | date_sk | ✗ |
-| dim_loyalty_cards | — | — (PK unknown) |
-| loyalty_card_program_effectiveness | — | — (PK unknown) |
-| loyalty_card_retention_analysis | — | — (PK unknown) |
-| loyalty_cards | loyalty_card_sk | ✓ attr (customer_sk, loyalty_card_id) |
-| products | product_sk | ✓ SK |
-| salespersons | salesperson_sk | ✓ SK |
-| stores | store_sk | ✓ SK |
-
-*Secondary fact `fact_loyalty_card_events` → dims (informational):*
-
-| Dim Table | Dim PK | Join Possible |
-|-----------|--------|--------------|
-| campaigns | campaign_sk | ✗ |
-| customers | customer_sk | ✗ |
-| dates | date_sk | ✗ |
-| dim_loyalty_cards | — | — (PK unknown) |
-| loyalty_card_program_effectiveness | — | — (PK unknown) |
-| loyalty_card_retention_analysis | — | — (PK unknown) |
-| loyalty_cards | loyalty_card_sk | ✓ SK |
-| products | product_sk | ✗ |
-| salespersons | salesperson_sk | ✗ |
-| stores | store_sk | ✗ |
-
-*Secondary fact `loyalty_card_events` → dims (informational):*
-
-| Dim Table | Dim PK | Join Possible |
-|-----------|--------|--------------|
-| campaigns | campaign_sk | ✗ |
-| customers | customer_sk | ✗ |
-| dates | date_sk | ✗ |
-| dim_loyalty_cards | — | — (PK unknown) |
-| loyalty_card_program_effectiveness | — | — (PK unknown) |
-| loyalty_card_retention_analysis | — | — (PK unknown) |
-| loyalty_cards | loyalty_card_sk | ✓ SK |
-| products | product_sk | ✗ |
-| salespersons | salesperson_sk | ✗ |
-| stores | store_sk | ✗ |
-
-*Interdimensional paths (informational — scored as ID 8):*
-
-| Path | FK Column Present | Constraint Exists |
-|------|-----------------|-----------------|
-| stores.store_manager_sk -> salespersons | ✓ | ✗ |
-| campaigns.start_date_sk -> dates | ✓ | ✗ |
-| campaigns.end_date_sk -> dates | ✓ | ✗ |
-| loyalty_cards.customer_sk -> customers | ✓ | ✗ |
-| loyalty_cards.campaign_sk -> campaigns | ✓ | ✗ |
-| loyalty_cards.salesperson_sk -> salespersons | ✓ | ✗ |
 
 ---
 
@@ -142,7 +55,6 @@
 
 **agt_ws_gold** — `sales` *(auto-discovered)*
 > ⚠ Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.
-> ⚠ Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25).
 
 | Attribute | Value |
 |-----------|-------|
@@ -160,32 +72,36 @@
 
 **agt_ws_gold**
 > ⚠ Secondary fact tables detected in agt_ws_gold: ['fact_loyalty_card_events', 'loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.
-> ⚠ Unclassified relations in agt_ws_gold: ['fact_sales']. These may be mart views or indicate naming convention issues (see ID 25).
-> ⚠ 3 unclassified relation(s) — may indicate naming convention issues.
+> ⚠ 2 unclassified relation(s) — may indicate naming convention issues.
 > ⚠ Inconsistent `dim_` prefix usage across dimension tables.
 
 | Postgres Name | Model Filename | Alias Set | Classification |
 |---------------|---------------|-----------|----------------|
 | campaigns | g_dim_campaigns | ✓ | dim |
+| capture_rate_analysis | q3 | ✓ | mart |
 | customers | g_dim_customers | ✓ | dim |
 | dates | g_dim_dates | ✓ | dim |
 | dim_loyalty_cards | — | — | dim |
 | fact_loyalty_card_events | — | — | unclassified |
-| fact_sales | — | — | unclassified |
 | loyalty_card_events | g_fct_loyalty_card_events | ✓ | unclassified |
 | loyalty_card_program_effectiveness | q7 | ✓ | mart |
 | loyalty_card_retention_analysis | q6 | ✓ | mart |
 | loyalty_cards | g_dim_loyalty_cards | ✓ | dim |
+| monthly_sales | q1 | ✓ | mart |
 | products | g_dim_products | ✓ | dim |
 | sales | g_fct_sales | ✓ | fact |
+| salesperson_capture_rate | q4 | ✓ | mart |
 | salespersons | g_dim_salespersons | ✓ | dim |
 | stores | g_dim_stores | ✓ | dim |
+| top_spenders | q2 | ✓ | mart |
 
 ## Passed Checks
 
 - [ID 2] Duplicate fact rows
 - [ID 4] Dimension grain incorrect
 - [ID 5] Duplicate dimension rows
+- [ID 6] Missing dimension PK
+- [ID 7] Missing FK (blocking joins)
 - [ID 8] Missing interdimensional FK
 - [ID 9] Missing additional keys
 - [ID 31] Poorly organized warehouse

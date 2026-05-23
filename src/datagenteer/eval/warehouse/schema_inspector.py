@@ -118,10 +118,10 @@ def classify_gold_schema(
             # Event tables are always facts in dimensional modelling; classify
             # them as secondary fact tables rather than dims or unclassified.
             secondary_facts.append(table)
+        elif table in mart_names:
+            pass  # mart view — exclude before dim heuristic runs
         elif _is_dim(table):
             dims.append(table)
-        elif table in mart_names:
-            pass  # mart view — correctly placed, handled by ID 27
         elif prompt_user:
             answer = input(
                 f"\nRelation '{schema}.{table}' is unclassified. "

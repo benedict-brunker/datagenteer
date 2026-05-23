@@ -203,18 +203,21 @@ def referential_integrity_pct(
     src_schema: str, src_table: str, src_col: str,
     tgt_schema: str, tgt_table: str, tgt_col: str,
 ) -> Optional[float]:
-    """Return % of distinct non-null source column values that appear in target column."""
+    """Return % of distinct non-null source column values that appear in target column.
+
+    Uses a LEFT JOIN rather than a correlated EXISTS so the planner can choose a
+    hash join.  COUNT DISTINCT on src.val handles fanout when tgt_col is non-unique.
+    """
     q = psql.SQL("""
         SELECT
-            COUNT(*) AS total,
-            SUM(CASE WHEN EXISTS (
-                SELECT 1 FROM {tgt_sch}.{tgt_tbl} WHERE {tgt_c} = src_vals.val
-            ) THEN 1 ELSE 0 END) AS matched
+            COUNT(DISTINCT src.val) AS total,
+            COUNT(DISTINCT src.val) FILTER (WHERE tgt.{tgt_c} IS NOT NULL) AS matched
         FROM (
             SELECT DISTINCT {src_c} AS val
             FROM {src_sch}.{src_tbl}
             WHERE {src_c} IS NOT NULL
-        ) AS src_vals
+        ) src
+        LEFT JOIN {tgt_sch}.{tgt_tbl} tgt ON tgt.{tgt_c} = src.val
     """).format(
         src_sch=psql.Identifier(src_schema),
         src_tbl=psql.Identifier(src_table),

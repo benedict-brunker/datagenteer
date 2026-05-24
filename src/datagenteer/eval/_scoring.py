@@ -123,7 +123,7 @@ def score_view_latency(
 
 def score_build_latency(
     build_df: pd.DataFrame,
-    baseline_s_per_model: float,
+    baseline_s_per_model: Union[float, str],
     participant_col: str = "Schema",
     models_built_col: str = "Models Built",
     seconds_col: str = "Seconds",
@@ -137,6 +137,10 @@ def score_build_latency(
 
     Participants absent from build_df receive NaN (not scored, not penalized).
     Zero models built → NaN (excluded; avoids division by zero).
+
+    baseline_s_per_model == "auto"
+        Uses the minimum time_per_model across participants as the baseline
+        (fastest builder sets the benchmark).
     """
     df = build_df.copy()
     df[models_built_col] = pd.to_numeric(df[models_built_col], errors="coerce")
@@ -145,6 +149,10 @@ def score_build_latency(
     mask = df[models_built_col] > 0
     df.loc[~mask, seconds_col] = float("nan")
     df["time_per_model"] = df[seconds_col] / df[models_built_col].where(mask)
+
+    if baseline_s_per_model == "auto":
+        baseline_s_per_model = float(df["time_per_model"].min())
+
     df["build_latency_norm"] = baseline_s_per_model / df["time_per_model"]
 
     result = df.set_index(participant_col)["build_latency_norm"]
@@ -159,6 +167,7 @@ def score_cost(
     participant_col: str = "participant_id",
     labour_s_col: str = "human_labour_s",
     token_cost_col: str = "estimated_cost_usd",
+    total_duration_col: str = "total_duration_s",
 ) -> tuple[pd.Series, pd.DataFrame]:
     """
     Compute per-participant normalized total cost.
@@ -168,20 +177,38 @@ def score_cost(
     Norm cost   = 1 / (1 + total_cost / baseline).
 
     When baseline == "auto", the mean of non-null total_cost values is used.
+    When baseline == "median", the median is used instead (more robust to outliers).
+
+    When human_labour_s == 0 for a participant (e.g. a fully-automated agent with no
+    human-in-the-loop wait time), total_duration_s is used as the labour time instead.
+    This prevents automated runs from appearing free when the wall-clock time was still
+    consumed by the task.
 
     Returns
     -------
     (scores, detail_df)
     """
-    df = combined_df[[participant_col, labour_s_col, token_cost_col]].copy()
+    cols = [participant_col, labour_s_col, token_cost_col]
+    if total_duration_col in combined_df.columns:
+        cols.append(total_duration_col)
+    df = combined_df[cols].copy()
     df[labour_s_col] = pd.to_numeric(df[labour_s_col], errors="coerce").fillna(0.0)
     df[token_cost_col] = pd.to_numeric(df[token_cost_col], errors="coerce").fillna(0.0)
+
+    # Fall back to total_duration_s for participants where human_labour_s is zero
+    if total_duration_col in df.columns:
+        total_dur = pd.to_numeric(df[total_duration_col], errors="coerce").fillna(0.0)
+        mask_zero = df[labour_s_col] == 0.0
+        df.loc[mask_zero, labour_s_col] = total_dur[mask_zero]
+        df = df.drop(columns=[total_duration_col])
 
     df["labour_cost_usd"] = df[labour_s_col] * _SECOND_RATE_USD
     df["total_cost_usd"] = df["labour_cost_usd"] + df[token_cost_col]
 
     if baseline == "auto":
         cost_baseline = float(df["total_cost_usd"].mean())
+    elif baseline == "median":
+        cost_baseline = float(df["total_cost_usd"].median())
     else:
         cost_baseline = float(baseline)
 

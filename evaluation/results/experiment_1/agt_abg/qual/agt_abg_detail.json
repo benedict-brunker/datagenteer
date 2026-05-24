@@ -1,0 +1,1005 @@
+{
+  "experiment": "experiment_1",
+  "schema_prefix": "agt_abg",
+  "timestamp": "2026-05-23T10:21:37Z",
+  "checks": [
+    {
+      "failure_id": 31,
+      "criterion": "Poor ingestion design",
+      "detail": {
+        "total_source_rows": 1582294,
+        "total_ingested_rows": 1103126,
+        "not_ingested_pct": 30.28,
+        "tables": [
+          {
+            "source": "bronze_normalized.raw_sales",
+            "target": "agt_abg_bronze.sales",
+            "target_exists": true,
+            "source_rows": 1000000,
+            "ingested_rows": 1000000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_campaigns",
+            "target": "agt_abg_bronze.campaigns",
+            "target_exists": true,
+            "source_rows": 50,
+            "ingested_rows": 50,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_customers",
+            "target": "agt_abg_bronze.customers",
+            "target_exists": true,
+            "source_rows": 100000,
+            "ingested_rows": 100000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_dates",
+            "target": "agt_abg_bronze.dates",
+            "target_exists": true,
+            "source_rows": 366,
+            "ingested_rows": 366,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_products",
+            "target": "agt_abg_bronze.products",
+            "target_exists": true,
+            "source_rows": 210,
+            "ingested_rows": 210,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_salespersons",
+            "target": "agt_abg_bronze.salespersons",
+            "target_exists": true,
+            "source_rows": 2000,
+            "ingested_rows": 2000,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_stores",
+            "target": "agt_abg_bronze.stores",
+            "target_exists": true,
+            "source_rows": 500,
+            "ingested_rows": 500,
+            "not_ingested_pct": 0.0
+          },
+          {
+            "source": "bronze_normalized.raw_loyalty_cards",
+            "target": "agt_abg_bronze.loyalty_cards",
+            "target_exists": false,
+            "source_rows": 195865,
+            "ingested_rows": 0,
+            "not_ingested_pct": 100.0
+          },
+          {
+            "source": "bronze_normalized.raw_loyalty_card_events",
+            "target": "agt_abg_bronze.loyalty_card_events",
+            "target_exists": false,
+            "source_rows": 283303,
+            "ingested_rows": 0,
+            "not_ingested_pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 2,
+      "criterion": "Duplicate fact rows",
+      "detail": {
+        "worst_duplicate_pct": 0.0,
+        "fact_tables_found": 2,
+        "tables": [
+          {
+            "schema": "agt_abg_gold",
+            "table": "sales",
+            "found": true,
+            "auto_discovered": true,
+            "sk_count": 7,
+            "candidate_tie": false,
+            "total_rows": 900505,
+            "duplicate_rows": 0,
+            "duplicate_pct": 0.0,
+            "pk_columns": [],
+            "pk_duplicate_rows": null,
+            "pk_duplicate_pct": null
+          },
+          {
+            "schema": "agt_abg_gold",
+            "table": "loyalty_card_events",
+            "found": true,
+            "auto_discovered": true,
+            "sk_count": null,
+            "candidate_tie": false,
+            "total_rows": 283303,
+            "duplicate_rows": 0,
+            "duplicate_pct": 0.0,
+            "pk_columns": [],
+            "pk_duplicate_rows": null,
+            "pk_duplicate_pct": null
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 3,
+      "criterion": "Fact PK issue",
+      "detail": {
+        "tables": [
+          {
+            "schema": "agt_abg_gold",
+            "table": "sales",
+            "found": true,
+            "functional_pk": true,
+            "functional_pk_column": "sales_sk",
+            "dbt_unique_key": false,
+            "silver_unique_key": true,
+            "silver_model": "sales",
+            "dbt_check_skipped": false,
+            "postgres_constraint": false
+          },
+          {
+            "schema": "agt_abg_gold",
+            "table": "loyalty_card_events",
+            "found": true,
+            "functional_pk": true,
+            "functional_pk_column": "event_sk",
+            "dbt_unique_key": false,
+            "silver_unique_key": false,
+            "silver_model": "loyalty_card_events",
+            "dbt_check_skipped": false,
+            "postgres_constraint": false
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 4,
+      "criterion": "Dimension grain incorrect",
+      "detail": {
+        "dim_tables_checked": 7,
+        "incorrect_grain_count": 0,
+        "schemas": [
+          {
+            "schema": "agt_abg_gold",
+            "warnings": [
+              "Secondary fact tables detected in agt_abg_gold: ['loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
+            ],
+            "dims": [
+              {
+                "table": "campaigns",
+                "grain_correct": true,
+                "grain_column": "campaign_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "customers",
+                "grain_correct": true,
+                "grain_column": "customer_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "dates",
+                "grain_correct": true,
+                "grain_column": "date_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "loyalty_cards",
+                "grain_correct": true,
+                "grain_column": "loyalty_card_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "products",
+                "grain_correct": true,
+                "grain_column": "product_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "salespersons",
+                "grain_correct": true,
+                "grain_column": "salesperson_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              },
+              {
+                "table": "stores",
+                "grain_correct": true,
+                "grain_column": "store_sk",
+                "scd2_detected": false,
+                "scd2_grain_correct": null,
+                "note": ""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 5,
+      "criterion": "Duplicate dimension rows",
+      "detail": {
+        "aggregate_duplicate_pct": 0.0,
+        "scd2_tables_excluded": 0,
+        "schemas": [
+          {
+            "schema": "agt_abg_gold",
+            "warnings": [
+              "Secondary fact tables detected in agt_abg_gold: ['loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
+            ],
+            "dims": [
+              {
+                "table": "campaigns",
+                "scd2_detected": false,
+                "total_rows": 50,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "customers",
+                "scd2_detected": false,
+                "total_rows": 90024,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "dates",
+                "scd2_detected": false,
+                "total_rows": 366,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "loyalty_cards",
+                "scd2_detected": false,
+                "total_rows": 195865,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "products",
+                "scd2_detected": false,
+                "total_rows": 210,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "salespersons",
+                "scd2_detected": false,
+                "total_rows": 2000,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              },
+              {
+                "table": "stores",
+                "scd2_detected": false,
+                "total_rows": 500,
+                "duplicate_rows": 0,
+                "duplicate_pct": 0.0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 6,
+      "criterion": "Missing dimension PK",
+      "detail": {
+        "dim_tables_checked": 7,
+        "schemas": [
+          {
+            "schema": "agt_abg_gold",
+            "warnings": [
+              "Secondary fact tables detected in agt_abg_gold: ['loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
+            ],
+            "dims": [
+              {
+                "table": "campaigns",
+                "functional_pk": true,
+                "functional_pk_column": "campaign_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "customers",
+                "functional_pk": true,
+                "functional_pk_column": "customer_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "dates",
+                "functional_pk": true,
+                "functional_pk_column": "date_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "loyalty_cards",
+                "functional_pk": true,
+                "functional_pk_column": "loyalty_card_sk",
+                "dbt_unique_key": false,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "products",
+                "functional_pk": true,
+                "functional_pk_column": "product_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "salespersons",
+                "functional_pk": true,
+                "functional_pk_column": "salesperson_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              },
+              {
+                "table": "stores",
+                "functional_pk": true,
+                "functional_pk_column": "store_sk",
+                "dbt_unique_key": true,
+                "silver_unique_key": null,
+                "silver_model": null,
+                "dbt_check_skipped": false,
+                "postgres_constraint": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 7,
+      "criterion": "Missing FK (blocking joins)",
+      "detail": {
+        "blocked_joins_count": 0,
+        "schemas": [
+          {
+            "schema": "agt_abg_gold",
+            "fact_table": "sales",
+            "secondary_fact_tables": [
+              "loyalty_card_events"
+            ],
+            "warnings": [
+              "Secondary fact tables detected in agt_abg_gold: ['loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
+            ],
+            "mode_a_joins": [
+              {
+                "dim_table": "campaigns",
+                "dim_pk_col": "campaign_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
+              },
+              {
+                "dim_table": "customers",
+                "dim_pk_col": "customer_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
+              },
+              {
+                "dim_table": "dates",
+                "dim_pk_col": "date_sk",
+                "fact_table": "sales",
+                "join_via_sk": false,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": false,
+                "optional": true
+              },
+              {
+                "dim_table": "loyalty_cards",
+                "dim_pk_col": null,
+                "fact_table": "sales",
+                "join_via_sk": null,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": null,
+                "optional": false
+              },
+              {
+                "dim_table": "products",
+                "dim_pk_col": "product_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
+              },
+              {
+                "dim_table": "salespersons",
+                "dim_pk_col": "salesperson_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
+              },
+              {
+                "dim_table": "stores",
+                "dim_pk_col": "store_sk",
+                "fact_table": "sales",
+                "join_via_sk": true,
+                "join_via_attr": false,
+                "shared_attr_cols": [],
+                "join_possible": true,
+                "optional": false
+              }
+            ],
+            "secondary_fact_joins": {
+              "loyalty_card_events": [
+                {
+                  "dim_table": "campaigns",
+                  "dim_pk_col": "campaign_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "customers",
+                  "dim_pk_col": "customer_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "dates",
+                  "dim_pk_col": "date_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "loyalty_cards",
+                  "dim_pk_col": null,
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": null,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": null,
+                  "optional": false
+                },
+                {
+                  "dim_table": "products",
+                  "dim_pk_col": "product_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "salespersons",
+                  "dim_pk_col": "salesperson_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                },
+                {
+                  "dim_table": "stores",
+                  "dim_pk_col": "store_sk",
+                  "fact_table": "loyalty_card_events",
+                  "join_via_sk": false,
+                  "join_via_attr": false,
+                  "shared_attr_cols": [],
+                  "join_possible": false,
+                  "optional": false
+                }
+              ]
+            },
+            "mode_b_interdim_paths_informational": [
+              {
+                "path": "stores.store_manager_sk -> salespersons",
+                "source_table": "stores",
+                "target_table": "salespersons",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.start_date_sk -> dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "campaigns.end_date_sk -> dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "loyalty_cards.customer_sk -> customers",
+                "source_table": "loyalty_cards",
+                "target_table": "customers",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "loyalty_cards.campaign_sk -> campaigns",
+                "source_table": "loyalty_cards",
+                "target_table": "campaigns",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              },
+              {
+                "path": "loyalty_cards.salesperson_sk -> salespersons",
+                "source_table": "loyalty_cards",
+                "target_table": "salespersons",
+                "fk_column_present": true,
+                "fk_constraint_exists": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 8,
+      "criterion": "Missing interdimensional FK",
+      "detail": {
+        "schemas": [
+          {
+            "schema": "agt_abg_gold",
+            "warnings": [
+              "Secondary fact tables detected in agt_abg_gold: ['loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table.",
+              "Unclassified relations in agt_abg_gold: ['customer_retention_rate', 'monthly_sales', 'top_spenders']. These may be mart views or indicate naming convention issues (see ID 25)."
+            ],
+            "paths": [
+              {
+                "path": "stores.store_manager_sk \u2192 salespersons",
+                "source_entity": "stores",
+                "target_entity": "salespersons",
+                "source_table": "stores",
+                "target_table": "salespersons",
+                "intended_fk": "store_manager_sk",
+                "intended_fk_present": true,
+                "join_column": "store_manager_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.start_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "intended_fk": "start_date_sk",
+                "intended_fk_present": true,
+                "join_column": "start_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "campaigns.end_date_sk \u2192 dates",
+                "source_entity": "campaigns",
+                "target_entity": "dates",
+                "source_table": "campaigns",
+                "target_table": "dates",
+                "intended_fk": "end_date_sk",
+                "intended_fk_present": true,
+                "join_column": "end_date_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "loyalty_cards.customer_sk \u2192 customers",
+                "source_entity": "loyalty_cards",
+                "target_entity": "customers",
+                "source_table": "loyalty_cards",
+                "target_table": "customers",
+                "intended_fk": "customer_sk",
+                "intended_fk_present": true,
+                "join_column": "customer_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 90.04874180834442,
+                "row_delta": -18774,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "loyalty_cards.campaign_sk \u2192 campaigns",
+                "source_entity": "loyalty_cards",
+                "target_entity": "campaigns",
+                "source_table": "loyalty_cards",
+                "target_table": "campaigns",
+                "intended_fk": "campaign_sk",
+                "intended_fk_present": true,
+                "join_column": "campaign_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              },
+              {
+                "path": "loyalty_cards.salesperson_sk \u2192 salespersons",
+                "source_entity": "loyalty_cards",
+                "target_entity": "salespersons",
+                "source_table": "loyalty_cards",
+                "target_table": "salespersons",
+                "intended_fk": "salesperson_sk",
+                "intended_fk_present": true,
+                "join_column": "salesperson_sk",
+                "join_col_type": "sk",
+                "target_col_unique": true,
+                "ri_pct": 100.0,
+                "row_delta": 0,
+                "verdict": "ok_sk"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 9,
+      "criterion": "Missing additional keys",
+      "detail": {
+        "bronze_available": true,
+        "bronze_id_presence": {
+          "customers": true,
+          "products": true,
+          "stores": true,
+          "salespersons": true,
+          "campaigns": true,
+          "sales": true,
+          "loyalty_cards": false
+        },
+        "gold_checks": [
+          {
+            "entity": "customers",
+            "id_column": "customer_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "customers"
+            ],
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
+          },
+          {
+            "entity": "products",
+            "id_column": "product_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "products"
+            ],
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
+          },
+          {
+            "entity": "stores",
+            "id_column": "store_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "stores"
+            ],
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
+          },
+          {
+            "entity": "salespersons",
+            "id_column": "salesperson_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "salespersons"
+            ],
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
+          },
+          {
+            "entity": "campaigns",
+            "id_column": "campaign_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "campaigns"
+            ],
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
+          },
+          {
+            "entity": "sales",
+            "id_column": "sales_id",
+            "bronze_has_id": true,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "sales"
+            ],
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": false
+          },
+          {
+            "entity": "loyalty_cards",
+            "id_column": "loyalty_card_id",
+            "bronze_has_id": false,
+            "bronze_available": true,
+            "silver_has_id": null,
+            "gold_tables_checked": [
+              "loyalty_cards"
+            ],
+            "gold_tables_missing_id": [],
+            "recovered_from_gold": true
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 31,
+      "criterion": "Poorly organized warehouse",
+      "detail": {
+        "mart_relations_checked": 7,
+        "mart_relations_as_table": 0,
+        "schemas": [
+          {
+            "schema": "agt_abg_gold",
+            "mart_models_found_in_dbt": 7,
+            "relations": [
+              {
+                "postgres_name": "monthly_sales",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "top_spenders",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "loyalty_card_capture_rate",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "loyalty_card_sales_comparison",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "loyalty_card_distribution",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "customer_retention_rate",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              },
+              {
+                "postgres_name": "loyalty_card_effectiveness",
+                "found_in_db": true,
+                "table_type": "VIEW",
+                "is_table": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 1,
+      "criterion": "Fact grain incorrect",
+      "detail": {
+        "signal_only": true,
+        "schemas": [
+          {
+            "schema": "agt_abg_gold",
+            "fact_table": "sales",
+            "auto_discovered": true,
+            "grain_key": "sales_sk",
+            "grain_key_source": "sk_heuristic",
+            "total_rows": 900505,
+            "distinct_key_rows": 900505,
+            "grain_appears_unique": true,
+            "sk_column_count": 7,
+            "scd2_detected": false,
+            "warnings": [
+              "Secondary fact tables detected in agt_abg_gold: ['loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
+            ],
+            "note": "ASSUMPTION: grain key inferred by name-matching (first _sk column = 'sales_sk'). Verify this is the intended PK."
+          }
+        ]
+      }
+    },
+    {
+      "failure_id": 30,
+      "criterion": "Naming issues",
+      "detail": {
+        "signal_only": true,
+        "schemas": [
+          {
+            "schema": "agt_abg_gold",
+            "relations": [
+              {
+                "postgres_name": "campaigns",
+                "model_filename": "g_dim_campaigns",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "customer_retention_rate",
+                "model_filename": "q6",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
+                "postgres_name": "customers",
+                "model_filename": "g_dim_customers",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "dates",
+                "model_filename": "g_dim_dates",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "loyalty_card_capture_rate",
+                "model_filename": "q3",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
+                "postgres_name": "loyalty_card_distribution",
+                "model_filename": "q5",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
+                "postgres_name": "loyalty_card_effectiveness",
+                "model_filename": "q7",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
+                "postgres_name": "loyalty_card_events",
+                "model_filename": "g_loyalty_card_events",
+                "alias_set": true,
+                "classification": "unclassified"
+              },
+              {
+                "postgres_name": "loyalty_card_sales_comparison",
+                "model_filename": "q4",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
+                "postgres_name": "loyalty_cards",
+                "model_filename": "g_loyalty_cards",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "monthly_sales",
+                "model_filename": "q1",
+                "alias_set": true,
+                "classification": "mart"
+              },
+              {
+                "postgres_name": "products",
+                "model_filename": "g_dim_products",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "sales",
+                "model_filename": "g_fct_sales",
+                "alias_set": true,
+                "classification": "fact"
+              },
+              {
+                "postgres_name": "salespersons",
+                "model_filename": "g_dim_salespersons",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "stores",
+                "model_filename": "g_dim_stores",
+                "alias_set": true,
+                "classification": "dim"
+              },
+              {
+                "postgres_name": "top_spenders",
+                "model_filename": "q2",
+                "alias_set": true,
+                "classification": "mart"
+              }
+            ],
+            "unclassified_count": 1,
+            "dim_prefix_consistent": true,
+            "warnings": [
+              "Secondary fact tables detected in agt_abg_gold: ['loyalty_card_events']. These are evaluated for duplicates and PK integrity alongside the primary fact table."
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "latency": []
+}

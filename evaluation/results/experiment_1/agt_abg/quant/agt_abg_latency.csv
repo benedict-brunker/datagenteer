@@ -1,0 +1,8 @@
+experiment,schema_prefix,timestamp,pipeline,schema,view,planning_ms,execution_ms,top_node,error
+experiment_1,agt_abg,2026-05-24T00:11:35Z,gold,agt_abg_gold,customer_retention_rate,0.31,1096.234,Aggregate,
+experiment_1,agt_abg,2026-05-24T00:11:35Z,gold,agt_abg_gold,loyalty_card_capture_rate,0.736,2881.538,CTE Scan,
+experiment_1,agt_abg,2026-05-24T00:11:35Z,gold,agt_abg_gold,loyalty_card_distribution,0.226,11373.414,Aggregate,
+experiment_1,agt_abg,2026-05-24T00:11:35Z,gold,agt_abg_gold,loyalty_card_effectiveness,0.31,1498.036,Aggregate,
+experiment_1,agt_abg,2026-05-24T00:11:35Z,gold,agt_abg_gold,loyalty_card_sales_comparison,0.67,2110.091,CTE Scan,
+experiment_1,agt_abg,2026-05-24T00:11:35Z,gold,agt_abg_gold,monthly_sales,0.55,3348.421,Subquery Scan,
+experiment_1,agt_abg,2026-05-24T00:11:35Z,gold,agt_abg_gold,top_spenders,0.715,4291.709,Sort,

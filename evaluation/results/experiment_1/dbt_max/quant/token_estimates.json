@@ -1,0 +1,242 @@
+{
+  "schema_prefix": "dbt_max",
+  "model_assumed": "claude-sonnet-4-5",
+  "chars_per_token_used": 3.7,
+  "calibration_method": "chars_fallback",
+  "experiment_window": {
+    "start": "2026-05-09",
+    "end": "2026-05-21"
+  },
+  "recommended_estimate": "floor",
+  "time_estimate": {
+    "idle_threshold_s": 3600.0,
+    "total_active_time_s": 26117.4,
+    "total_active_time_h": 7.25,
+    "conversations": [
+      {
+        "name": "Synthetic data generation randomness fixes for Q3 and Q4",
+        "sessions": [
+          {
+            "start": "2026-05-19T05:40:27.509359+00:00",
+            "end": "2026-05-19T06:58:05.558261+00:00",
+            "duration_s": 4658.0
+          },
+          {
+            "start": "2026-05-20T01:20:02.437491+00:00",
+            "end": "2026-05-20T05:53:53.563976+00:00",
+            "duration_s": 16431.1
+          }
+        ],
+        "total_active_time_s": 21089.1,
+        "total_active_time_h": 5.86,
+        "idle_threshold_s": 3600.0,
+        "override_applied": {
+          "exclude_before": "2026-05-19T05:40:00",
+          "note": "First ~3 hours (02:40–05:40 UTC May 19) was pre-experiment data loading: Max re-imported revised loyalty card source CSVs into GCP and ran dbt build on behalf of all participants after a randomness fix to the synthetic data. Experiment work begins at msg 86: 'ok great lets get on with the business questions'."
+        }
+      },
+      {
+        "name": "Business question 1 experiment workflow",
+        "sessions": [
+          {
+            "start": "2026-05-16T08:38:57.923417+00:00",
+            "end": "2026-05-16T09:29:34.495892+00:00",
+            "duration_s": 3036.6
+          },
+          {
+            "start": "2026-05-17T09:14:55.666927+00:00",
+            "end": "2026-05-17T09:48:07.398648+00:00",
+            "duration_s": 1991.7
+          }
+        ],
+        "total_active_time_s": 5028.3,
+        "total_active_time_h": 1.4,
+        "idle_threshold_s": 3600.0
+      }
+    ]
+  },
+  "floor": {
+    "description": "Conversation text only — no Claude project context injected per turn",
+    "prompt_tokens": 4146724,
+    "completion_tokens": 101584,
+    "total_tokens": 4248308,
+    "estimated_cost_usd": 13.9639,
+    "conversations": [
+      {
+        "name": "Synthetic data generation randomness fixes for Q3 and Q4",
+        "created_at": "2026-05-19",
+        "updated_at": "2026-05-20",
+        "human_turns": 127,
+        "assistant_turns": 127,
+        "total_messages": 254,
+        "prompt_tokens": 3793033,
+        "completion_tokens": 93040,
+        "has_file_attachments": true
+      },
+      {
+        "name": "Business question 1 experiment workflow",
+        "created_at": "2026-05-16",
+        "updated_at": "2026-05-17",
+        "human_turns": 50,
+        "assistant_turns": 51,
+        "total_messages": 101,
+        "prompt_tokens": 353691,
+        "completion_tokens": 8544,
+        "has_file_attachments": true
+      }
+    ]
+  },
+  "ceiling": {
+    "description": "Conversation text + Claude project docs/memory injected per turn",
+    "prompt_tokens": 7108740,
+    "completion_tokens": 101584,
+    "total_tokens": 7210324,
+    "estimated_cost_usd": 22.85,
+    "conversations": [
+      {
+        "name": "Synthetic data generation randomness fixes for Q3 and Q4",
+        "created_at": "2026-05-19",
+        "updated_at": "2026-05-20",
+        "human_turns": 127,
+        "assistant_turns": 127,
+        "total_messages": 254,
+        "prompt_tokens": 5972607,
+        "completion_tokens": 93040,
+        "has_file_attachments": true,
+        "project_context_tokens_per_turn": 17162
+      },
+      {
+        "name": "Business question 1 experiment workflow",
+        "created_at": "2026-05-16",
+        "updated_at": "2026-05-17",
+        "human_turns": 50,
+        "assistant_turns": 51,
+        "total_messages": 101,
+        "prompt_tokens": 1136133,
+        "completion_tokens": 8544,
+        "has_file_attachments": true,
+        "project_context_tokens_per_turn": 15342
+      }
+    ]
+  },
+  "all_conversations_summary": [
+    {
+      "name": "Database abstraction layers explained",
+      "created_at": "2026-03-31",
+      "updated_at": "2026-03-31",
+      "messages": 2,
+      "human_chars": 40,
+      "asst_chars": 2392,
+      "classification": "exclude",
+      "classification_reason": "outside experiment window (2026-05-09 – 2026-05-21)"
+    },
+    {
+      "name": "Synthetic data generation randomness fixes for Q3 and Q4",
+      "created_at": "2026-05-19",
+      "updated_at": "2026-05-20",
+      "messages": 340,
+      "human_chars": 58266,
+      "asst_chars": 169845,
+      "classification": "include",
+      "classification_reason": "within experiment window and experiment-relevant"
+    },
+    {
+      "name": "Business question 1 experiment workflow",
+      "created_at": "2026-05-16",
+      "updated_at": "2026-05-17",
+      "messages": 102,
+      "human_chars": 19579,
+      "asst_chars": 22449,
+      "classification": "include",
+      "classification_reason": "within experiment window and experiment-relevant"
+    },
+    {
+      "name": "Creating a savings budget from scratch",
+      "created_at": "2026-05-12",
+      "updated_at": "2026-05-14",
+      "messages": 8,
+      "human_chars": 921,
+      "asst_chars": 2788,
+      "classification": "exclude",
+      "classification_reason": "not directly experiment-relevant"
+    },
+    {
+      "name": "Trade-offs in agentic workflow design",
+      "created_at": "2026-05-05",
+      "updated_at": "2026-05-05",
+      "messages": 2,
+      "human_chars": 1913,
+      "asst_chars": 2583,
+      "classification": "exclude",
+      "classification_reason": "outside experiment window (2026-05-09 – 2026-05-21)"
+    },
+    {
+      "name": "Progress report on agent-based database schema design",
+      "created_at": "2026-04-23",
+      "updated_at": "2026-05-11",
+      "messages": 138,
+      "human_chars": 14608,
+      "asst_chars": 38787,
+      "classification": "exclude",
+      "classification_reason": "not directly experiment-relevant"
+    },
+    {
+      "name": "DBT profiles.yml organization",
+      "created_at": "2026-04-19",
+      "updated_at": "2026-04-22",
+      "messages": 194,
+      "human_chars": 18407,
+      "asst_chars": 44869,
+      "classification": "exclude",
+      "classification_reason": "outside experiment window (2026-05-09 – 2026-05-21)"
+    },
+    {
+      "name": "Sharing repository files for context",
+      "created_at": "2026-04-19",
+      "updated_at": "2026-04-19",
+      "messages": 6,
+      "human_chars": 668,
+      "asst_chars": 4411,
+      "classification": "exclude",
+      "classification_reason": "outside experiment window (2026-05-09 – 2026-05-21)"
+    },
+    {
+      "name": "How to approach a task",
+      "created_at": "2026-04-19",
+      "updated_at": "2026-04-19",
+      "messages": 14,
+      "human_chars": 1031,
+      "asst_chars": 4182,
+      "classification": "exclude",
+      "classification_reason": "outside experiment window (2026-05-09 – 2026-05-21)"
+    },
+    {
+      "name": "Agentic workflows for analytics schema evolution",
+      "created_at": "2026-04-11",
+      "updated_at": "2026-04-19",
+      "messages": 128,
+      "human_chars": 18271,
+      "asst_chars": 52153,
+      "classification": "exclude",
+      "classification_reason": "outside experiment window (2026-05-09 – 2026-05-21)"
+    },
+    {
+      "name": "How compound interest works",
+      "created_at": "2026-04-11",
+      "updated_at": "2026-04-11",
+      "messages": 2,
+      "human_chars": 35,
+      "asst_chars": 1069,
+      "classification": "exclude",
+      "classification_reason": "outside experiment window (2026-05-09 – 2026-05-21)"
+    }
+  ],
+  "caveats": [
+    "Model not recorded in Claude.ai export; assumed based on Claude Pro plan and usage dates",
+    "File attachment content not recoverable from export — input tokens understated for conversations with uploads",
+    "Server-side tool definitions not counted — minor additional overhead",
+    "Claude.ai charges a flat subscription; estimated_cost_usd reflects equivalent API cost, not actual charge",
+    "Project context injection unconfirmed — floor assumes no injection (lower bound); ceiling assumes all included conversations were inside the Claude project"
+  ],
+  "generated_at": "2026-05-24T03:13:56.851205+00:00"
+}

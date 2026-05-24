@@ -1,0 +1,794 @@
+{
+  "id": "session_20260520_104642_740554",
+  "label": "Exp 1 end-to-end run",
+  "timestamp": "2026-05-20T10:46:42.740554+00:00",
+  "status": "interrupted",
+  "total_tokens": 1394909,
+  "total_cost": 3.728499,
+  "total_duration_s": 1741.141,
+  "metrics": {
+    "M1_task_completion": 0,
+    "M2_total_duration_s": 1741.141,
+    "M3_agent_duration_s": 962.609,
+    "M4_human_duration_s": 778.532,
+    "M5_total_tokens": 1394909,
+    "M6_prompt_tokens": 1362745,
+    "M7_completion_tokens": 32164,
+    "M8_tool_call_count": 45,
+    "M9_repair_cycles": 1,
+    "M10_dbt_total_latency_s": 75.265,
+    "M11_step_count": 110,
+    "M12_human_interventions": 15,
+    "M13_estimated_cost_usd": 3.728499
+  },
+  "nodes": [
+    {
+      "node": "decomposer",
+      "entry": 0.0,
+      "exit": 13.797,
+      "tokens": {
+        "prompt": 4363,
+        "completion": 1166
+      },
+      "model": "gpt-4o",
+      "cost": 0.022568,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 13.797,
+      "exit": 17.797,
+      "tokens": {
+        "prompt": 8293,
+        "completion": 469
+      },
+      "model": "gpt-4o",
+      "cost": 0.025423,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 17.797,
+      "exit": 20.047,
+      "tokens": {
+        "prompt": 9107,
+        "completion": 120
+      },
+      "model": "gpt-4o",
+      "cost": 0.023967,
+      "tool_calls": [
+        "get_source_config"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 20.047,
+      "exit": 21.0,
+      "tokens": {
+        "prompt": 9366,
+        "completion": 20
+      },
+      "model": "gpt-4o",
+      "cost": 0.023615,
+      "tool_calls": [
+        "get_schema"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 23.578,
+      "exit": 27.438,
+      "tokens": {
+        "prompt": 9798,
+        "completion": 197
+      },
+      "model": "gpt-4o",
+      "cost": 0.026465,
+      "tool_calls": [
+        "list_sql_files"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 27.438,
+      "exit": 30.594,
+      "tokens": {
+        "prompt": 10060,
+        "completion": 146
+      },
+      "model": "gpt-4o",
+      "cost": 0.02661,
+      "tool_calls": [
+        "read_design_doc"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 30.594,
+      "exit": 33.422,
+      "tokens": {
+        "prompt": 10239,
+        "completion": 133
+      },
+      "model": "gpt-4o",
+      "cost": 0.026928,
+      "tool_calls": [
+        "read_sql_file"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 33.422,
+      "exit": 40.078,
+      "tokens": {
+        "prompt": 10429,
+        "completion": 133
+      },
+      "model": "gpt-4o",
+      "cost": 0.027402,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 40.078,
+      "exit": 46.485,
+      "tokens": {
+        "prompt": 10726,
+        "completion": 302
+      },
+      "model": "gpt-4o",
+      "cost": 0.029835,
+      "tool_calls": []
+    },
+    {
+      "node": "human_file_review",
+      "entry": 46.485,
+      "exit": 85.344,
+      "tokens": {
+        "prompt": 0,
+        "completion": 0
+      },
+      "model": null,
+      "cost": 0.0,
+      "tool_calls": []
+    },
+    {
+      "node": "developer",
+      "entry": 85.344,
+      "exit": 88.094,
+      "tokens": {
+        "prompt": 4704,
+        "completion": 181
+      },
+      "model": "gpt-4o",
+      "cost": 0.01357,
+      "tool_calls": [
+        "write_sql_file"
+      ]
+    },
+    {
+      "node": "developer",
+      "entry": 88.094,
+      "exit": 91.235,
+      "tokens": {
+        "prompt": 4694,
+        "completion": 133
+      },
+      "model": "gpt-4o",
+      "cost": 0.013065,
+      "tool_calls": [
+        "get_source_config"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 91.235,
+      "exit": 93.438,
+      "tokens": {
+        "prompt": 11453,
+        "completion": 86
+      },
+      "model": "gpt-4o",
+      "cost": 0.029493,
+      "tool_calls": [
+        "get_schema"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 96.016,
+      "exit": 101.016,
+      "tokens": {
+        "prompt": 11851,
+        "completion": 185
+      },
+      "model": "gpt-4o",
+      "cost": 0.031477,
+      "tool_calls": [
+        "list_sql_files"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 101.016,
+      "exit": 103.797,
+      "tokens": {
+        "prompt": 12111,
+        "completion": 190
+      },
+      "model": "gpt-4o",
+      "cost": 0.032177,
+      "tool_calls": [
+        "read_sql_file"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 103.797,
+      "exit": 105.969,
+      "tokens": {
+        "prompt": 12357,
+        "completion": 138
+      },
+      "model": "gpt-4o",
+      "cost": 0.032273,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 105.969,
+      "exit": 109.375,
+      "tokens": {
+        "prompt": 12660,
+        "completion": 269
+      },
+      "model": "gpt-4o",
+      "cost": 0.03434,
+      "tool_calls": []
+    },
+    {
+      "node": "human_file_review",
+      "entry": 109.375,
+      "exit": 144.922,
+      "tokens": {
+        "prompt": 0,
+        "completion": 0
+      },
+      "model": null,
+      "cost": 0.0,
+      "tool_calls": []
+    },
+    {
+      "node": "developer",
+      "entry": 144.922,
+      "exit": 146.844,
+      "tokens": {
+        "prompt": 6566,
+        "completion": 143
+      },
+      "model": "gpt-4o",
+      "cost": 0.017845,
+      "tool_calls": [
+        "write_sql_file"
+      ]
+    },
+    {
+      "node": "developer",
+      "entry": 146.844,
+      "exit": 149.563,
+      "tokens": {
+        "prompt": 6558,
+        "completion": 127
+      },
+      "model": "gpt-4o",
+      "cost": 0.017665,
+      "tool_calls": [
+        "read_sql_file"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 149.563,
+      "exit": 151.766,
+      "tokens": {
+        "prompt": 13312,
+        "completion": 117
+      },
+      "model": "gpt-4o",
+      "cost": 0.03445,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 151.766,
+      "exit": 154.156,
+      "tokens": {
+        "prompt": 13163,
+        "completion": 140
+      },
+      "model": "gpt-4o",
+      "cost": 0.034307,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 154.156,
+      "exit": 206.735,
+      "tokens": {
+        "prompt": 13456,
+        "completion": 135
+      },
+      "model": "gpt-4o",
+      "cost": 0.03499,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 206.735,
+      "exit": 209.547,
+      "tokens": {
+        "prompt": 13491,
+        "completion": 146
+      },
+      "model": "gpt-4o",
+      "cost": 0.035187,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 209.547,
+      "exit": 211.672,
+      "tokens": {
+        "prompt": 13632,
+        "completion": 148
+      },
+      "model": "gpt-4o",
+      "cost": 0.03556,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 211.672,
+      "exit": 273.0,
+      "tokens": {
+        "prompt": 13493,
+        "completion": 169
+      },
+      "model": "gpt-4o",
+      "cost": 0.035423,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 273.0,
+      "exit": 276.078,
+      "tokens": {
+        "prompt": 13557,
+        "completion": 133
+      },
+      "model": "gpt-4o",
+      "cost": 0.035222,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 276.078,
+      "exit": 280.766,
+      "tokens": {
+        "prompt": 13698,
+        "completion": 399
+      },
+      "model": "gpt-4o",
+      "cost": 0.038235,
+      "tool_calls": []
+    },
+    {
+      "node": "human_file_review",
+      "entry": 280.766,
+      "exit": 412.219,
+      "tokens": {
+        "prompt": 0,
+        "completion": 0
+      },
+      "model": null,
+      "cost": 0.0,
+      "tool_calls": []
+    },
+    {
+      "node": "developer",
+      "entry": 412.219,
+      "exit": 421.016,
+      "tokens": {
+        "prompt": 7756,
+        "completion": 166
+      },
+      "model": "gpt-4o",
+      "cost": 0.02105,
+      "tool_calls": [
+        "write_sql_file"
+      ]
+    },
+    {
+      "node": "developer",
+      "entry": 421.016,
+      "exit": 425.5,
+      "tokens": {
+        "prompt": 7565,
+        "completion": 165
+      },
+      "model": "gpt-4o",
+      "cost": 0.020563,
+      "tool_calls": []
+    },
+    {
+      "node": "analyst",
+      "entry": 425.5,
+      "exit": 428.735,
+      "tokens": {
+        "prompt": 7553,
+        "completion": 185
+      },
+      "model": "gpt-4o",
+      "cost": 0.020733,
+      "tool_calls": [
+        "run_dbt_compile"
+      ]
+    },
+    {
+      "node": "analyst",
+      "entry": 447.422,
+      "exit": 449.735,
+      "tokens": {
+        "prompt": 7765,
+        "completion": 103
+      },
+      "model": "gpt-4o",
+      "cost": 0.020442,
+      "tool_calls": [
+        "run_dbt_build"
+      ]
+    },
+    {
+      "node": "analyst",
+      "entry": 471.672,
+      "exit": 474.344,
+      "tokens": {
+        "prompt": 8912,
+        "completion": 202
+      },
+      "model": "gpt-4o",
+      "cost": 0.0243,
+      "tool_calls": []
+    },
+    {
+      "node": "developer",
+      "entry": 474.344,
+      "exit": 475.844,
+      "tokens": {
+        "prompt": 11065,
+        "completion": 19
+      },
+      "model": "gpt-4o",
+      "cost": 0.027852,
+      "tool_calls": [
+        "get_project_context"
+      ]
+    },
+    {
+      "node": "developer",
+      "entry": 475.86,
+      "exit": 478.328,
+      "tokens": {
+        "prompt": 8900,
+        "completion": 21
+      },
+      "model": "gpt-4o",
+      "cost": 0.02246,
+      "tool_calls": [
+        "read_sql_file"
+      ]
+    },
+    {
+      "node": "developer",
+      "entry": 478.344,
+      "exit": 482.375,
+      "tokens": {
+        "prompt": 9083,
+        "completion": 265
+      },
+      "model": "gpt-4o",
+      "cost": 0.025358,
+      "tool_calls": [
+        "write_sql_file"
+      ]
+    },
+    {
+      "node": "developer",
+      "entry": 482.375,
+      "exit": 485.078,
+      "tokens": {
+        "prompt": 9111,
+        "completion": 75
+      },
+      "model": "gpt-4o",
+      "cost": 0.023527,
+      "tool_calls": [
+        "get_project_context"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 485.078,
+      "exit": 487.625,
+      "tokens": {
+        "prompt": 15262,
+        "completion": 83
+      },
+      "model": "gpt-4o",
+      "cost": 0.038985,
+      "tool_calls": [
+        "run_select_query"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 487.641,
+      "exit": 490.5,
+      "tokens": {
+        "prompt": 15169,
+        "completion": 127
+      },
+      "model": "gpt-4o",
+      "cost": 0.039192,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 490.5,
+      "exit": 493.188,
+      "tokens": {
+        "prompt": 15300,
+        "completion": 96
+      },
+      "model": "gpt-4o",
+      "cost": 0.03921,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 493.188,
+      "exit": 553.766,
+      "tokens": {
+        "prompt": 15598,
+        "completion": 101
+      },
+      "model": "gpt-4o",
+      "cost": 0.040005,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 553.766,
+      "exit": 556.875,
+      "tokens": {
+        "prompt": 15422,
+        "completion": 88
+      },
+      "model": "gpt-4o",
+      "cost": 0.039435,
+      "tool_calls": [
+        "list_sql_files"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 556.875,
+      "exit": 559.047,
+      "tokens": {
+        "prompt": 15111,
+        "completion": 91
+      },
+      "model": "gpt-4o",
+      "cost": 0.038687,
+      "tool_calls": [
+        "read_sql_file"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 559.047,
+      "exit": 561.266,
+      "tokens": {
+        "prompt": 15052,
+        "completion": 186
+      },
+      "model": "gpt-4o",
+      "cost": 0.03949,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 561.266,
+      "exit": 563.125,
+      "tokens": {
+        "prompt": 15051,
+        "completion": 140
+      },
+      "model": "gpt-4o",
+      "cost": 0.039027,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 563.125,
+      "exit": 565.047,
+      "tokens": {
+        "prompt": 14878,
+        "completion": 91
+      },
+      "model": "gpt-4o",
+      "cost": 0.038105,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 565.047,
+      "exit": 566.641,
+      "tokens": {
+        "prompt": 15018,
+        "completion": 91
+      },
+      "model": "gpt-4o",
+      "cost": 0.038455,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 566.641,
+      "exit": 604.985,
+      "tokens": {
+        "prompt": 14909,
+        "completion": 91
+      },
+      "model": "gpt-4o",
+      "cost": 0.038183,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 604.985,
+      "exit": 610.375,
+      "tokens": {
+        "prompt": 15047,
+        "completion": 685
+      },
+      "model": "gpt-4o",
+      "cost": 0.044468,
+      "tool_calls": []
+    },
+    {
+      "node": "human_file_review",
+      "entry": 610.375,
+      "exit": 646.625,
+      "tokens": {
+        "prompt": 0,
+        "completion": 0
+      },
+      "model": null,
+      "cost": 0.0,
+      "tool_calls": []
+    },
+    {
+      "node": "developer",
+      "entry": 646.625,
+      "exit": 650.875,
+      "tokens": {
+        "prompt": 9410,
+        "completion": 334
+      },
+      "model": "gpt-4o",
+      "cost": 0.026865,
+      "tool_calls": [
+        "write_sql_file"
+      ]
+    },
+    {
+      "node": "developer",
+      "entry": 650.875,
+      "exit": 653.047,
+      "tokens": {
+        "prompt": 9229,
+        "completion": 109
+      },
+      "model": "gpt-4o",
+      "cost": 0.024162,
+      "tool_calls": [
+        "read_sql_file"
+      ]
+    },
+    {
+      "node": "architect",
+      "entry": 653.047,
+      "exit": 655.016,
+      "tokens": {
+        "prompt": 15370,
+        "completion": 111
+      },
+      "model": "gpt-4o",
+      "cost": 0.039535,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 655.016,
+      "exit": 657.031,
+      "tokens": {
+        "prompt": 14179,
+        "completion": 121
+      },
+      "model": "gpt-4o",
+      "cost": 0.036658,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 657.031,
+      "exit": 714.0,
+      "tokens": {
+        "prompt": 14234,
+        "completion": 121
+      },
+      "model": "gpt-4o",
+      "cost": 0.036795,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 714.0,
+      "exit": 722.719,
+      "tokens": {
+        "prompt": 14411,
+        "completion": 1188
+      },
+      "model": "gpt-4o",
+      "cost": 0.047907,
+      "tool_calls": []
+    },
+    {
+      "node": "human_file_review",
+      "entry": 722.735,
+      "exit": 778.141,
+      "tokens": {
+        "prompt": 0,
+        "completion": 0
+      },
+      "model": null,
+      "cost": 0.0,
+      "tool_calls": []
+    },
+    {
+      "node": "architect",
+      "entry": 778.141,
+      "exit": 788.031,
+      "tokens": {
+        "prompt": 15566,
+        "completion": 1085
+      },
+      "model": "gpt-4o",
+      "cost": 0.049765,
+      "tool_calls": []
+    },
+    {
+      "node": "human_file_review",
+      "entry": 788.031,
+      "exit": 843.0,
+      "tokens": {
+        "prompt": 0,
+        "completion": 0
+      },
+      "model": null,
+      "cost": 0.0,
+      "tool_calls": []
+    }
+  ]
+}

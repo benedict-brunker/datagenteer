@@ -1,0 +1,8 @@
+experiment,schema_prefix,timestamp,pipeline,schema,view,planning_ms,execution_ms,top_node,error
+experiment_1,agt_bro,2026-05-23T12:55:39Z,n_gold,agt_bro_n_gold,loyalty_card_analysis,0.703,7689.729,Sort,
+experiment_1,agt_bro,2026-05-23T12:55:39Z,n_gold,agt_bro_n_gold,monthly_sales,0.997,3718.043,Subquery Scan,
+experiment_1,agt_bro,2026-05-23T12:55:39Z,n_gold,agt_bro_n_gold,q6,0.468,1136.137,Sort,
+experiment_1,agt_bro,2026-05-23T12:55:39Z,n_gold,agt_bro_n_gold,q7,0.607,1439.871,Sort,
+experiment_1,agt_bro,2026-05-23T12:55:39Z,n_gold,agt_bro_n_gold,quarterly_store_loyalty_performance,1.409,1172.749,Sort,
+experiment_1,agt_bro,2026-05-23T12:55:39Z,n_gold,agt_bro_n_gold,salesperson_performance,1.468,1526.435,Subquery Scan,
+experiment_1,agt_bro,2026-05-23T12:55:39Z,n_gold,agt_bro_n_gold,top_spenders,0.785,3506.611,Sort,

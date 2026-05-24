@@ -1,0 +1,8 @@
+experiment,schema_prefix,timestamp,pipeline,schema,view,planning_ms,execution_ms,top_node,error
+experiment_1,dbt_max,2026-05-24T00:09:40Z,gold,dbt_max_gold,first_time_customer_cohorts,0.894,3241.374,Subquery Scan,
+experiment_1,dbt_max,2026-05-24T00:09:40Z,gold,dbt_max_gold,loyalty_card_capture_rates,1.288,3615.527,Sort,
+experiment_1,dbt_max,2026-05-24T00:09:40Z,gold,dbt_max_gold,loyalty_card_reach,2.095,5333.975,Sort,
+experiment_1,dbt_max,2026-05-24T00:09:40Z,gold,dbt_max_gold,loyalty_tier_retention,1.166,3470.987,Sort,
+experiment_1,dbt_max,2026-05-24T00:09:40Z,gold,dbt_max_gold,monthly_sales,0.235,2815.054,Subquery Scan,
+experiment_1,dbt_max,2026-05-24T00:09:40Z,gold,dbt_max_gold,salesperson_capture_rates,0.871,2447.763,Sort,
+experiment_1,dbt_max,2026-05-24T00:09:40Z,gold,dbt_max_gold,top_spenders,0.729,4453.182,Subquery Scan,

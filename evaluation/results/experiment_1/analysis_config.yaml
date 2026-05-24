@@ -1,0 +1,35 @@
+# Maps mart view names to question labels for figures and output columns.
+# Views following the q<n> naming convention are auto-mapped (e.g. q1 → Q1).
+# Add entries here only for non-standard names.
+view_question_map:
+  monthly_sales: Q1
+  top_spenders: Q2
+  loyalty_card_capture_rates: Q3
+  loyalty_card_capture_rate: Q3
+  capture_rate_analysis: Q3
+  quarterly_store_loyalty_performance: Q3
+  salesperson_capture_rates: Q4
+  salesperson_capture_rate: Q4
+  loyalty_card_sales_comparison: Q4
+  salesperson_performance: Q4
+  loyalty_card_reach: Q5
+  loyalty_card_analysis: Q5
+  loyalty_card_distribution: Q5
+  loyalty_tier_retention: Q6
+  loyalty_card_retention_analysis: Q6
+  customer_retention_rate: Q6
+  Q6: Q6
+  first_time_customer_cohorts: Q7
+  loyalty_card_effectiveness: Q7
+  loyalty_card_program_effectiveness: Q7
+  Q7: Q7
+
+cost_baseline_usd: median
+
+participant_overrides:
+  agt_bro:
+    human_wait_s: 793.707
+
+# participant_overrides:
+# dbt_max.human_labour_s is now auto-derived from token_estimates.json via harmonize_quant.
+# Re-add an explicit value here only if you need to override the automated estimate.

@@ -40,6 +40,14 @@ Three steps run once per participant; the fourth aggregates all participants.
 Runs all implemented QualEF checks and writes per-participant output files.
 
 ```bash
+# Experiment 1 (unified gold pipeline — default, no --pipeline needed)
+poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_1 \
+  --schema-prefix agt_ws \
+  --dbt-project-path /path/to/retail_dbt_agentic \
+  --env eval.env
+
+# Experiment 0 (denormalized pipeline only)
 poetry run python -m datagenteer.eval.run_checks \
   --experiment experiment_0 \
   --schema-prefix agt_ws \
@@ -65,7 +73,7 @@ Outputs written to `evaluation/results/<experiment>/<schema_prefix>/`:
 | `--schema-prefix` | Yes | Participant's `target.schema` prefix (e.g. `agt_ws`) |
 | `--dbt-project-path` | Yes | Path to the participant's dbt project on their experiment branch |
 | `--env` | No | Path to env file (default: `eval.env` at repo root) |
-| `--pipeline` | No | Restrict to `d_gold` or `n_gold` (use `d_gold` for Experiment 0) |
+| `--pipeline` | No | Restrict to one pipeline: `d_gold`, `n_gold`, or `gold`. Default: experiment-appropriate (`gold` for Exp 1, `d_gold`+`n_gold` for Exp 0) |
 | `--fact-table-d-gold` | No | Override auto-discovery of the denormalized fact table |
 | `--fact-table-n-gold` | No | Override auto-discovery of the normalized fact table |
 | `--prompt-user` | No | Interactively classify unrecognized gold-layer relations |
@@ -107,30 +115,105 @@ Outputs:
 
 ### Step 4 — `analyze` (score and rank)
 
-Runs the full scoring pipeline: syncs Excel (unless `--skip-sync`), loads data, applies per-experiment config overrides, computes normalized scores, and writes rankings.
+Runs the full scoring pipeline: syncs Excel (unless `--skip-sync`), re-generates combined CSVs, applies per-experiment config overrides, computes normalized scores, and writes rankings.
 
 ```bash
 poetry run python -m datagenteer.eval.analyze \
-  --experiment experiment_0 \
-  --dbt-project-path /path/to/retail_dbt_agentic \
+  --experiment experiment_1 \
   --env eval.env
 
 # Skip re-sync (use existing CSVs — for finalized experiments)
 poetry run python -m datagenteer.eval.analyze \
-  --experiment experiment_0 --skip-sync
+  --experiment experiment_1 --skip-sync
 
 # Dry-run: print what would be written without writing
 poetry run python -m datagenteer.eval.analyze \
-  --experiment experiment_0 --skip-sync --dry-run
+  --experiment experiment_1 --skip-sync --dry-run
 ```
 
+**`analyze` CLI options:**
+
+| Argument | Required | Description |
+|----------|----------|-------------|
+| `--experiment` | Yes | Experiment folder name |
+| `--env` | No | Path to env file (passed through to `harmonize_quant` for DB access) |
+| `--dbt-project-path` | No | Fallback dbt project path if `mart_views.json` cache is absent |
+| `--skip-sync` | No | Skip `update_from_qualeval` + `harmonize_quant` re-runs; use existing CSVs |
+| `--figures` | No | Generate PNG figures into `<experiment>/analysis/figures/` |
+| `--dry-run` | No | Print what would be written without writing anything |
+
 Outputs:
-- `evaluation/results/<experiment>/final_rankings.csv`
-- `evaluation/results/<experiment>/experiment_<N>_comprehensive_results.csv`
+- `evaluation/results/<experiment>/final_rankings.csv` — one row per participant, all score components + combined
+- `evaluation/results/<experiment>/experiment_<N>_comprehensive_results.csv` — rankings merged with all combined.csv columns and cost detail
 
-**Scoring weights (hard-coded):** quality 75%, cost 15%, build latency 5%, view latency 5%.
+**Scoring weights (hard-coded):** quality 75%, cost 15%, view latency 5%, build latency 5%.
 
-Per-experiment configuration (baselines, overrides) lives in `evaluation/results/<experiment>/analysis_config.yaml`.
+When a scoring component has no data (latency CSV absent, build file absent), those weights are redistributed proportionally across the remaining components so `combined_score` stays on a comparable scale.
+
+#### `analysis_config.yaml`
+
+Required to be present in the experiment directory before running `analyze`. All keys are optional — `analyze` exits immediately if the file itself is missing, but every key inside it has a default.
+
+```yaml
+# Maps mart view names to question labels for figures and output columns.
+# Views following the q<n> naming convention are auto-mapped (e.g. q1 → Q1).
+# Add entries here only for non-standard names.
+view_question_map:
+  monthly_sales: Q1
+  top_spenders: Q2
+
+# View latency baseline for normalization: score = baseline / execution_ms.
+# "auto" = per-view mean across participants (computed at runtime, excluding timeouts/absences).
+# A numeric float (ms) uses a fixed global baseline.
+view_latency_ms_baseline: auto
+
+# Build latency baseline (seconds per model, full-refresh controlled run).
+# Source: dbt_build_latencies.xlsx — must be present for build scoring.
+build_latency_s_per_model_baseline: 0.25
+
+# Cost baseline for logistic normalization: norm_cost = 1 / (1 + total_cost / baseline).
+# "auto" = mean total cost across participants for this experiment.
+# A numeric float (USD) uses a fixed baseline.
+cost_baseline_usd: auto
+
+# Per-participant column overrides applied to combined.csv before scoring.
+# Use this to inject values that can't be derived automatically:
+#   - human_labour_s for the human control group (total seconds worked, manually timed)
+#   - estimated_cost_usd for the control group (floor token cost from token_estimates.json
+#     is loaded automatically; set to 0.0 here only if you want to exclude it)
+#   - human_interventions for any participant where the logged value is wrong
+participant_overrides:
+  dbt_max:
+    human_labour_s: 1860      # 31 minutes manually timed
+  agt_bro:
+    human_interventions: 8    # corrected from logged value
+```
+
+**Notes on `participant_overrides`:**
+
+- `human_labour_s` is the key input for cost scoring of the human control — without it, their labour cost is 0 and they score artificially well on cost.
+- For agent participants, `human_labour_s` is filled automatically from `human_wait_s` (the time the agent spent waiting for human input).
+- Setting `estimated_cost_usd` to `0.0` for `dbt_max` is no longer needed for experiment 1 — token costs are now loaded from `token_estimates.json` and included automatically.
+
+#### `dbt_build_latencies.xlsx`
+
+Optional file in the experiment directory. Expected columns: `Schema` (participant_id), `Models Built` (int), `Seconds` (float). Rows represent a controlled full-refresh `dbt build` run for each participant. If absent, build latency scoring is skipped and that weight is redistributed.
+
+---
+
+### Standalone latency measurement
+
+If latency measurement was missed during `run_checks` (e.g. the `pipeline` bug in early experiment 1 runs), latency CSVs can be produced independently:
+
+```bash
+poetry run python -m datagenteer.eval.warehouse.latency \
+  --experiment experiment_1 \
+  --schema-prefix agt_ws \
+  --dbt-project-path /path/to/retail_dbt_agentic \
+  --env eval.env
+```
+
+Writes `evaluation/results/<experiment>/<schema_prefix>/quant/<schema_prefix>_latency.csv`. Accepts the same `--pipeline` and `--timeout-ms` flags as `run_checks`. Run once per participant whose latency file is missing before running `harmonize_quant`.
 
 ---
 
@@ -148,9 +231,9 @@ EVAL_DB_PASSWORD=...
 
 ---
 
-## The Qualitative Evaluation Framework (QualEF v1.3)
+## The Qualitative Evaluation Framework (QualEF)
 
-Ground truth: `evaluation/Qualitative_Evaluation_Framework_v1-3.xlsx`. Machine-readable copy (pinned at v1.2): `src/datagenteer/eval/qualef.json` — the Excel file always takes precedence.
+Ground truth: the `Exp<N>_QualEval.xlsx` workbook in each experiment's results directory (Framework sheet). Machine-readable copy (pinned at v1.2, behind current): `src/datagenteer/eval/qualef.json` — the Excel file always takes precedence.
 
 Participants start with **500 points**. Each criterion deducts a penalty up to its maximum. A fatal failure (ID 33) deducts −500 (score = 0).
 
@@ -282,12 +365,17 @@ An `ASSUMPTION` line is printed whenever the fact table's own PK is inferred by 
 Run Step 1 once per participant; results accumulate in separate files keyed by schema prefix.
 
 ```bash
+# Experiment 1 (no --pipeline needed)
 for prefix in agt_ws agt_abg agt_bro; do
   poetry run python -m datagenteer.eval.run_checks \
-    --experiment experiment_0 --schema-prefix $prefix \
-    --pipeline d_gold \
+    --experiment experiment_1 --schema-prefix $prefix \
     --dbt-project-path /path/to/retail_dbt_agentic --env eval.env
 done
+
+# Then run once for the control group (separate repo)
+poetry run python -m datagenteer.eval.run_checks \
+  --experiment experiment_1 --schema-prefix dbt_max \
+  --dbt-project-path /path/to/retail_dbt_robotic --env eval.env
 ```
 
 Then run Steps 2–4 once after all participants are scored.

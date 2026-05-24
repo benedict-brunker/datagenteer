@@ -1,0 +1,30 @@
+{
+  "session_id": "guardrails_session_20260522_180108",
+  "session_label": "guardrails_cli_20260522_180108",
+  "started_at": "2026-05-22T08:01:08.998244+00:00",
+  "ended_at": "2026-05-22T08:09:19.791951+00:00",
+  "final_task_status": "success",
+  "metrics": {
+    "M1_task_completion": 1,
+    "M2_total_duration_s": 402.5041,
+    "M3_agent_duration_s": 402.5041,
+    "M4_human_duration_s": 0.0,
+    "M5_total_tokens": 46816,
+    "M6_prompt_tokens": 37735,
+    "M7_completion_tokens": 9081,
+    "M8_tool_call_count": 119,
+    "M9_repair_cycles": 0,
+    "M10_dbt_total_latency_s": 0.0,
+    "M11_step_count": 113,
+    "M12_human_interventions": 0,
+    "M13_estimated_cost_usd": 0.011111,
+    "M14_peak_memory_mb": 11.9035
+  },
+  "source_summary": {
+    "source_file": "cli_session_20260522_180108.json",
+    "metric_records_counted": 17,
+    "first_metric_timestamp_utc": "2026-05-22T08:01:11.635470+00:00",
+    "last_metric_timestamp_utc": "2026-05-22T08:09:01.259027+00:00",
+    "note": "Converted from session log metrics. M14 is included because this agent's local metrics code used M13 for peak memory, while the comparison format uses M13 for estimated cost."
+  }
+}

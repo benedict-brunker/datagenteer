@@ -1,0 +1,18 @@
+{
+  "mart_views": [
+    "loyalty_card_analysis",
+    "monthly_sales",
+    "q1",
+    "q2",
+    "q3",
+    "q4",
+    "q5",
+    "q6",
+    "q6",
+    "q7",
+    "q7",
+    "quarterly_store_loyalty_performance",
+    "salesperson_performance",
+    "top_spenders"
+  ]
+}

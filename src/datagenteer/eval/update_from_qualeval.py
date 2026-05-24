@@ -11,10 +11,10 @@ For each workflow sheet in the workbook:
   - Adds new rows for human-judged criteria (IDs 10–29, 33) absent from the CSV
 
 Workflow → schema-prefix mapping:
-  multiagent → agt_ws
-  baseline   → agt_abg
-  harnessed  → agt_bro
-  control    → dbt_*  (any subdirectory whose name starts with 'dbt_')
+  Experiment 0 (descriptive names): multiagent → agt_ws, baseline → agt_abg,
+    harnessed → agt_bro, control → dbt_*
+  Experiment 1+ (prefix as name):   agt_ws → agt_ws, agt_abg → agt_abg,
+    agt_bro → agt_bro, dbt_max → dbt_*
 
 Usage:
     poetry run python -m datagenteer.eval.update_from_qualeval \\
@@ -38,11 +38,19 @@ _RESULTS_DIR = Path(__file__).resolve().parents[3] / "evaluation" / "results"
 
 # Maps the workflow token (second part of sheet name after 'exp<N>_') to the
 # schema-prefix pattern.  A pattern ending in '_' is a wildcard prefix.
+# Experiment 0 sheets use descriptive names (multiagent, baseline, …).
+# Experiment 1+ sheets use the schema prefix directly (agt_ws, agt_abg, …).
 _WORKFLOW_MAP: dict[str, str] = {
+    # exp0 descriptive names
     "multiagent": "agt_ws",
     "baseline":   "agt_abg",
     "harnessed":  "agt_bro",
     "control":    "dbt_",
+    # exp1+ schema-prefix names
+    "agt_ws":     "agt_ws",
+    "agt_abg":    "agt_abg",
+    "agt_bro":    "agt_bro",
+    "dbt_max":    "dbt_",
 }
 
 _SEVERITY_NORM: dict[str, str] = {
@@ -132,12 +140,17 @@ def _resolve_penalty(
 
 def _find_excel(experiment_dir: Path) -> Path:
     matches = list(experiment_dir.glob("*.xlsx"))
-    if len(matches) != 1:
-        raise FileNotFoundError(
-            f"Expected exactly one .xlsx file in {experiment_dir}, "
-            f"found {len(matches)}: {[m.name for m in matches]}"
-        )
-    return matches[0]
+    if len(matches) == 1:
+        return matches[0]
+    # Multiple workbooks present — look for the QualEval one (Exp<N>_QualEval.xlsx).
+    qualeval = [m for m in matches if m.stem.lower().endswith("_qualeval")]
+    if len(qualeval) == 1:
+        return qualeval[0]
+    raise FileNotFoundError(
+        f"Expected exactly one .xlsx file in {experiment_dir} "
+        f"(or one matching *_QualEval.xlsx), "
+        f"found {len(matches)}: {[m.name for m in matches]}"
+    )
 
 
 def _find_qual_csv(experiment_dir: Path, prefix_pattern: str) -> tuple[Path | None, str | None]:

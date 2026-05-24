@@ -366,12 +366,22 @@ def run(
     # ------------------------------------------------------------------
     # Step 5.5 — Derive human_labour_s if not already set by overrides
     # ------------------------------------------------------------------
-    # For agent participants, human_labour_s is the time they spent supervising
-    # the agent (i.e. human_wait_s). For the human control, it's set explicitly
-    # via participant_overrides. Fill any remaining nulls with human_wait_s.
+    # Priority chain (each step fills remaining nulls only):
+    #   1. participant_overrides (already applied in Step 5)
+    #   2. human_wait_s  — agent participants: time supervising the agent
+    #   3. total_duration_s where is_control — human control: all working time
+    #      is labour (populated from chatlog time estimates by harmonize_quant)
     if "human_labour_s" not in df.columns:
         df["human_labour_s"] = None
     df["human_labour_s"] = df["human_labour_s"].combine_first(df.get("human_wait_s"))
+    is_control = df["participant_id"].str.startswith("dbt")
+    still_null = df["human_labour_s"].isna()
+    if (is_control & still_null).any():
+        df.loc[is_control & still_null, "human_labour_s"] = (
+            df.loc[is_control & still_null, "total_duration_s"]
+        )
+        affected = df.loc[is_control & still_null, "participant_id"].tolist()
+        print(f"  human_labour_s derived from total_duration_s for control participants: {affected}")
 
     # ------------------------------------------------------------------
     # Step 6 — Compute scores
@@ -397,7 +407,9 @@ def run(
         print(f"  View latency scores: {view_latency_norm.to_dict()}")
 
     # Build latency
-    build_baseline = float(config.get("build_latency_s_per_model_baseline", 0.25))
+    build_baseline = config.get("build_latency_s_per_model_baseline", 0.25)
+    if build_baseline != "auto":
+        build_baseline = float(build_baseline)
     if df_build is not None:
         build_latency_norm = _scoring.score_build_latency(df_build, build_baseline)
         print(f"  Build latency scores: {build_latency_norm.to_dict()}")
@@ -437,6 +449,51 @@ def run(
     ).merge(
         cost_cols_to_merge, on="participant_id", how="left"
     )
+
+    # --- Raw unnormalized inputs (for baselining transparency) ---
+
+    # Wage assumption used to convert human_labour_s → labour_cost_usd
+    df_comprehensive["salary_usd_per_year"] = _scoring.SALARY_USD_PER_YEAR
+    df_comprehensive["wage_usd_per_hour"] = (
+        _scoring.SALARY_USD_PER_YEAR / _scoring.WORK_HOURS_PER_YEAR
+    )
+
+    # Per-question raw view latency (execution_ms from lat_detail_df)
+    if not lat_detail_df.empty:
+        latency_wide = lat_detail_df.pivot_table(
+            index="participant_id",
+            columns="question",
+            values="execution_ms",
+            aggfunc="mean",
+        ).reset_index()
+        latency_wide.columns.name = None
+        latency_wide = latency_wide.rename(
+            columns={q: f"latency_ms_{q}" for q in latency_wide.columns if q != "participant_id"}
+        )
+        df_comprehensive = df_comprehensive.merge(latency_wide, on="participant_id", how="left")
+
+    # Raw controlled build latency (from dbt_build_latencies.xlsx)
+    if df_build is not None:
+        _bd = df_build.copy()
+        _bd = _bd.rename(columns={
+            "Schema": "participant_id",
+            "Seconds": "build_s_controlled",
+            "Models Built": "build_models_n",
+        })
+        _bd["build_models_n"] = pd.to_numeric(_bd["build_models_n"], errors="coerce")
+        _bd["build_s_controlled"] = pd.to_numeric(_bd["build_s_controlled"], errors="coerce")
+        _bd["build_s_per_model"] = _bd["build_s_controlled"] / _bd["build_models_n"]
+        _build_baseline_used = (
+            float(_bd["build_s_per_model"].min())
+            if isinstance(build_baseline, str)
+            else float(build_baseline)
+        )
+        _bd["build_baseline_s_per_model"] = _build_baseline_used
+        build_raw = _bd[[
+            "participant_id", "build_s_controlled", "build_models_n",
+            "build_s_per_model", "build_baseline_s_per_model",
+        ]]
+        df_comprehensive = df_comprehensive.merge(build_raw, on="participant_id", how="left")
 
     # ------------------------------------------------------------------
     # Step 7 — Write outputs

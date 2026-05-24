@@ -1,0 +1,11 @@
+{
+  "mart_views": [
+    "customer_retention_rate",
+    "loyalty_card_capture_rate",
+    "loyalty_card_distribution",
+    "loyalty_card_effectiveness",
+    "loyalty_card_sales_comparison",
+    "monthly_sales",
+    "top_spenders"
+  ]
+}

@@ -1,0 +1,8 @@
+experiment,schema_prefix,timestamp,pipeline,schema,view,planning_ms,execution_ms,top_node,error
+experiment_1,agt_ws,2026-05-24T00:06:46Z,gold,agt_ws_gold,loyalty_card_reach,,-1,,view not in database
+experiment_1,agt_ws,2026-05-24T00:06:46Z,gold,agt_ws_gold,capture_rate_analysis,0.516,1222.598,Sort,
+experiment_1,agt_ws,2026-05-24T00:06:46Z,gold,agt_ws_gold,loyalty_card_program_effectiveness,0.227,3957.579,Aggregate,
+experiment_1,agt_ws,2026-05-24T00:06:46Z,gold,agt_ws_gold,loyalty_card_retention_analysis,0.254,2181.621,Sort,
+experiment_1,agt_ws,2026-05-24T00:06:46Z,gold,agt_ws_gold,monthly_sales,0.304,6989.391,Subquery Scan,
+experiment_1,agt_ws,2026-05-24T00:06:46Z,gold,agt_ws_gold,salesperson_capture_rate,0.364,2770.753,Sort,
+experiment_1,agt_ws,2026-05-24T00:06:46Z,gold,agt_ws_gold,top_spenders,0.813,6530.848,Sort,

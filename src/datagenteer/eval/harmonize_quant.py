@@ -233,6 +233,44 @@ def _parse_abg_session(session_json: Path) -> dict[str, Any]:
         "repair_cycles": None,  # not tracked by baseline agent
         "quant_completeness": "full",
         "quant_notes": "",
+        "quant_source": "baseline_session_json",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Session-metric extraction — unified metrics.json (experiment 1+)
+# ---------------------------------------------------------------------------
+
+def _parse_metrics_json(metrics_json: Path) -> dict[str, Any]:
+    """
+    Parse the standardised quant/metrics.json produced by all agent systems
+    from experiment 1 onwards (M1–M13 key schema).
+
+    M9 (repair_cycles) is absent from agt_abg and returns None via .get().
+    M13_estimated_cost_usd replaces the old top-level total_cost field used
+    by agt_ws in experiment 0.
+    """
+    with metrics_json.open() as f:
+        d = json.load(f)
+    m = d["metrics"]
+    session_id = d.get("session_id") or d.get("id") or "?"
+    label = d.get("session_label") or d.get("label") or ""
+    return {
+        "num_sessions": 1,
+        "total_duration_s": m.get("M2_total_duration_s"),
+        "agent_duration_s": m.get("M3_agent_duration_s"),
+        "human_wait_s": m.get("M4_human_duration_s"),
+        "total_tokens": m.get("M5_total_tokens"),
+        "prompt_tokens": m.get("M6_prompt_tokens"),
+        "completion_tokens": m.get("M7_completion_tokens"),
+        "total_tool_calls": m.get("M8_tool_call_count"),
+        "repair_cycles": m.get("M9_repair_cycles"),
+        "dbt_build_latency_s": m.get("M10_dbt_total_latency_s"),
+        "human_interventions": m.get("M12_human_interventions"),
+        "estimated_cost_usd": m.get("M13_estimated_cost_usd"),
+        "quant_completeness": "full",
+        "quant_notes": f"unified metrics.json; session={session_id}" + (f" ({label})" if label else ""),
+        "quant_source": "unified_metrics_json",
     }
 
 
@@ -281,6 +319,7 @@ def _parse_ws_sessions(session_dir: Path) -> dict[str, Any]:
         **agg,
         "quant_completeness": "full",
         "quant_notes": f"aggregated across {len(files)} sessions",
+        "quant_source": "ws_session_jsons",
     }
 
 
@@ -425,6 +464,54 @@ def _parse_bro_conversation(
         "repair_cycles": None,
         "quant_completeness": "partial",
         "quant_notes": quant_notes,
+        "quant_source": "conversation_log",
+    }
+
+
+def _parse_chatlog_estimates(token_estimates_json: Path) -> dict[str, Any]:
+    """
+    Load token estimates produced by estimate_chatlog_tokens.py.
+    Uses the floor (conservative) estimate; ceiling is noted in quant_notes.
+    """
+    with token_estimates_json.open() as f:
+        d = json.load(f)
+
+    floor = d["floor"]
+    ceiling = d["ceiling"]
+    te = d.get("time_estimate", {})
+    total_active_s = te.get("total_active_time_s")
+    idle_min = int(te.get("idle_threshold_s", 3600) / 60) if te else 60
+
+    time_note = (
+        f"active time: {total_active_s:.0f}s ({total_active_s / 3600:.2f}h) "
+        f"[{idle_min}-min idle threshold, whole-of-session]; "
+        if total_active_s is not None
+        else ""
+    )
+
+    return {
+        "num_sessions": None,
+        "total_duration_s": total_active_s,
+        "agent_duration_s": None,
+        "human_wait_s": None,
+        "total_tokens": floor["total_tokens"],
+        "prompt_tokens": floor["prompt_tokens"],
+        "completion_tokens": floor["completion_tokens"],
+        "estimated_cost_usd": floor["estimated_cost_usd"],
+        "total_tool_calls": None,
+        "dbt_build_latency_s": None,
+        "human_interventions": None,
+        "repair_cycles": None,
+        "quant_completeness": "estimated",
+        "quant_source": "chatlog_estimates",
+        "quant_notes": (
+            f"{time_note}"
+            f"floor token estimate from Claude.ai export; model assumed: {d.get('model_assumed', '?')}; "
+            f"calibration: {d.get('calibration_method', '?')}; "
+            f"ceiling (+ project context): {ceiling['total_tokens']:,} tokens / ${ceiling['estimated_cost_usd']:.4f}; "
+            "excludes file attachment content and server-side tool definitions; "
+            "see token_estimates.md for full breakdown"
+        ),
     }
 
 
@@ -444,6 +531,7 @@ def _absent_quant(reason: str = "") -> dict[str, Any]:
         "repair_cycles": None,
         "quant_completeness": "absent",
         "quant_notes": reason,
+        "quant_source": "absent",
     }
 
 
@@ -463,6 +551,7 @@ def _na_quant(reason: str = "") -> dict[str, Any]:
         "repair_cycles": None,
         "quant_completeness": "n/a",
         "quant_notes": reason,
+        "quant_source": "n/a",
     }
 
 
@@ -472,11 +561,21 @@ def _na_quant(reason: str = "") -> dict[str, Any]:
 
 def _load_quant(participant_id: str, participant_dir: Path, conn=None) -> dict[str, Any]:
     """Route to the correct parser based on what data is available."""
-    if _is_control(participant_id):
-        return _na_quant("human control group — no LLM session metrics")
-
     quant_dir = participant_dir / "quant"
 
+    # Unified metrics format (experiment 1+): single pre-aggregated metrics.json.
+    # Takes priority over all experiment-0-specific parsers for agent participants.
+    metrics_json = quant_dir / "metrics.json"
+    if not _is_control(participant_id) and metrics_json.exists():
+        return _parse_metrics_json(metrics_json)
+
+    if _is_control(participant_id):
+        token_est = quant_dir / "token_estimates.json"
+        if token_est.exists():
+            return _parse_chatlog_estimates(token_est)
+        return _na_quant("human control group — no LLM session metrics")
+
+    # Experiment-0 fallbacks — kept for backward compatibility
     # Multi-agent format (agt_ws): metrics/ subdirectory of session JSONs
     session_dir = quant_dir / "metrics"
     if session_dir.is_dir() and any(session_dir.glob("session_*.json")):
@@ -700,6 +799,16 @@ def _write_harmonization_notes(
 
     row_by_pid = {r["participant_id"]: r for r in combined_rows}
 
+    _SOURCE_LABELS: dict[str, str] = {
+        "unified_metrics_json": "unified `quant/metrics.json` (M1–M13 schema)",
+        "baseline_session_json": "baseline agent session JSON (`quant/metrics_baseline_session_*.json`)",
+        "ws_session_jsons": "multi-agent session JSONs (`quant/metrics/session_*.json`, aggregated)",
+        "conversation_log": "CLI conversation log — metrics recovered from embedded turn blocks",
+        "chatlog_estimates": "Claude.ai export token estimates (`quant/token_estimates.json`)",
+        "absent": "no quant data found",
+        "n/a": "human control group — no LLM session",
+    }
+
     lines: list[str] = [
         f"# Harmonization Notes — {experiment}",
         "",
@@ -709,75 +818,50 @@ def _write_harmonization_notes(
         "",
         "## 1. What each collaborator logged",
         "",
-        "### agt_abg",
-        "Logged a single JSON file (`quant/metrics_baseline_session_*.json`) produced by the",
-        "baseline LangChain ReAct agent. The file records: total/agent/human duration, full token",
-        "breakdown (prompt + completion), estimated cost, a count of tool requests and executions",
-        "broken down by type, dbt compile and build latency separately, and approval/rejection counts.",
-        "A latency CSV (`quant/agt_abg_latency.csv`) was also provided, generated by the evaluation",
-        "system's `latency.py` module.",
-        "",
-        "### agt_ws",
-        "Logged four separate JSON files (`quant/metrics/session_*.json`) produced by the",
-        "multi-agent LangGraph system — one per human-agent conversation session. Each file records:",
-        "total/agent/human duration, token breakdown, cost, tool call count, dbt build latency,",
-        "human interventions, and repair cycles. A latency CSV (`quant/agt_ws_latency.csv`) was",
-        "also provided.",
-        "",
-        "### agt_bro",
-        "No dedicated quant file was produced for the coding/refactoring session. Metrics are",
-        "recovered from the CLI conversation log (`qual/conversation/cli_session_*.json`).",
-        "The guardrails system embedded a `5. Metrics` JSON block in every agent turn, so",
-        "session duration and tool-call counts are exact (summed across 9 turns).",
-        "Token counts were only logged for turns that hit the `dbt_file_content_generate` code",
-        "path (1 of 9 turns: 4360 prompt / 802 completion); the remaining 8 turns have zeroed",
-        "token fields due to a logging gap in the dbt model-change path.  For those turns,",
-        "prompt_tokens are estimated from user message character count and completion_tokens from",
-        "agent response character count (÷4 chars/token).  Cost is estimated at gpt-4o-mini rates.",
-        "The `quant/agent_metrics.jsonl` contains two pre-task analytics test queries (April 19,",
-        "four days before the main session) and is excluded from session metrics.",
-        "",
-        "### dbt_max",
-        "Human control group. No LLM session metrics exist by design. A latency CSV",
-        "(`quant/dbt_max_latency.csv`) was provided, generated by the evaluation system.",
-        "",
+    ]
+    for pid in participants:
+        r = row_by_pid[pid]
+        src = r.get("quant_source", "?")
+        label = _SOURCE_LABELS.get(src, src)
+        lines += [
+            f"### {pid} ({group_map[pid]})",
+            f"- **Source**: {label}",
+            f"- **Completeness**: `{r['quant_completeness']}`",
+            f"- **Notes**: {r['quant_notes'] or '—'}",
+            "",
+        ]
+
+    # Section 2: harmonization decisions — note any non-standard source handling
+    non_standard = [
+        pid for pid in participants
+        if row_by_pid[pid].get("quant_source") not in ("unified_metrics_json", "chatlog_estimates", "n/a", "absent")
+    ]
+    lines += [
         "---",
         "",
         "## 2. Harmonization decisions",
         "",
-        "### Field mapping",
+        "### Unified metrics.json participants",
+        "Participants using `quant/metrics.json` are read with a direct M-key mapping "
+        "(M2→total_duration_s, M3→agent_duration_s, M4→human_wait_s, M5→total_tokens, "
+        "M6→prompt_tokens, M7→completion_tokens, M8→total_tool_calls, M9→repair_cycles, "
+        "M10→dbt_build_latency_s, M12→human_interventions, M13→estimated_cost_usd). "
+        "No special mapping or estimation was required.",
         "",
-        "| Harmonized column | agt_abg source | agt_ws source |",
-        "|---|---|---|",
-        "| `total_duration_s` | `metrics.total_session_duration_s` | `metrics.M2_total_duration_s` (sum) |",
-        "| `agent_duration_s` | `metrics.agent_duration_s` | `metrics.M3_agent_duration_s` (sum) |",
-        "| `human_wait_s` | `metrics.human_duration_s` | `metrics.M4_human_wait_time_s` (sum) |",
-        "| `total_tokens` | `metrics.total_tokens` | `metrics.M5_total_tokens` (sum) |",
-        "| `prompt_tokens` | `metrics.prompt_tokens` | `metrics.M6_prompt_tokens` (sum) |",
-        "| `completion_tokens` | `metrics.completion_tokens` | `metrics.M7_completion_tokens` (sum) |",
-        "| `estimated_cost_usd` | `metrics.estimated_cost_usd` | `total_cost` top-level (sum) |",
-        "| `total_tool_calls` | `metrics.total_tool_requests` | `metrics.M8_tool_call_count` (sum) |",
-        "| `dbt_build_latency_s` | `metrics.total_dbt_latency_s` | `metrics.M10_dbt_build_latency_s` (sum) |",
-        "| `human_interventions` | `metrics.approvals` | `metrics.M12_human_interventions` (sum) |",
-        "| `repair_cycles` | not tracked (null) | `metrics.M9_repair_cycles` (sum) |",
-        "",
-        "### agt_ws aggregation",
-        "All numeric metrics are summed across the four sessions. `num_sessions = 4`.",
-        "agt_abg's `total_dbt_latency_s` includes both compile and build time",
-        "(agt_ws only tracks build); this difference is documented in `quant_notes`.",
-        "",
-        "### agt_bro recovery",
-        "Metrics extracted from per-turn embedded JSON blocks in the CLI conversation log.",
-        "`total_duration_s` (311.5 s) from session start/end timestamps.",
-        "`agent_duration_s` (227.3 s) and `total_tool_calls` (55) summed from embedded metrics.",
-        "Token counts: 1 turn with real API values (4360/802); 8 turns estimated from content",
-        "length at 4 chars/token.  `estimated_cost_usd` at gpt-4o-mini rates.",
-        "`quant_completeness = partial`.",
-        "",
-        "### dbt_max",
-        "All quant fields are null. `quant_completeness = n/a`. The latency CSV is included",
-        "in the consolidated latency output.",
-        "",
+    ]
+    if non_standard:
+        lines += [
+            "### Non-standard sources",
+            "",
+        ]
+        for pid in non_standard:
+            r = row_by_pid[pid]
+            lines += [
+                f"**{pid}** (`{r.get('quant_source')}`): {r['quant_notes']}",
+                "",
+            ]
+
+    lines += [
         "### Qual penalty columns",
         "Some criteria IDs appear twice in a participant's qual CSV (ID 31 covers two pipelines).",
         "Duplicate IDs are summed before writing to `qual_penalty_id{N}` columns.",
@@ -787,17 +871,17 @@ def _write_harmonization_notes(
         "",
         "## 3. Data gaps and caveats",
         "",
-        "- **agt_bro token estimates imprecise**: 8 of 9 turns have zero logged token counts",
-        "  (logging gap in dbt model-change code path).  Estimates use user/agent content",
-        "  character counts ÷4, which undercounts prompt_tokens (misses system prompt and",
-        "  conversation history injected into the LLM context) and may miscount completion_tokens",
-        "  (agent content includes tool output and formatting beyond raw LLM output).",
-        "  All token/cost figures should be treated as approximations.",
-        "- **dbt_max no session metrics**: expected; human control group.",
-        "- **agt_abg dbt_build_latency_s includes compile time**: agt_ws tracks build only.",
-        "  Direct comparison of this field between the two is not reliable.",
-        "- **agt_bro no latency data**: no mart views were present in the schema, so",
-        "  `latency.py` produced no output. agt_bro is absent from the latency table.",
+    ]
+    non_full = [pid for pid in participants if row_by_pid[pid]["quant_completeness"] != "full"]
+    if non_full:
+        for pid in non_full:
+            r = row_by_pid[pid]
+            lines.append(
+                f"- **{pid}** (`quant_completeness={r['quant_completeness']}`): {r['quant_notes']}"
+            )
+    else:
+        lines.append("All participants have `quant_completeness = full`.")
+    lines += [
         "- **Latency comparability**: latency was measured at different wall-clock times per",
         "  participant; database state and concurrency conditions may differ.",
         "",

@@ -42,13 +42,13 @@ view_latency_ms_baseline: auto
 # Build latency baseline (seconds per model, full-refresh).
 # Source: dbt_build_latencies.xlsx (manually maintained controlled runs).
 # TODO: revisit — 0.25 has no strong empirical grounding.
-build_latency_s_per_model_baseline: 0.25
+build_latency_s_per_model_baseline: auto
 
 # Cost baseline for logistic normalization: norm_cost = 1 / (1 + total_cost / baseline).
 # "auto" = mean participant total cost for this experiment (cohort-relative).
 # A numeric value (USD) uses a fixed baseline.
 # Exp 0 used $1 fixed, which made cost contribution nearly invisible (max ~0.015 of score).
-cost_baseline_usd: auto
+cost_baseline_usd: median
 
 # Participant-level overrides applied after loading combined.csv.
 # Keyed by participant_id; each sub-key is a combined.csv column name.

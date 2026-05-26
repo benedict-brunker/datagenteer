@@ -1,0 +1,6 @@
+Evaluation Category,Supervised Agent,Guarded Agent,Multiagent,Human
+Analytical Utility,-120,-180,-151,-255
+Schema Integrity,-21,-1,-20,-55
+Warehouse Design,-30,-1,-10,-15
+Total Penalty,-171,-182,-181,-325
+Raw Score,329,318,319,175

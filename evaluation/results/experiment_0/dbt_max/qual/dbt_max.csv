@@ -5,8 +5,8 @@ experiment_0,dbt_max,2026-05-02T09:35:16Z,3,Factual Integrity,Fact PK issue,P,se
 experiment_0,dbt_max,2026-05-02T09:35:16Z,4,Dimensional Integrity,Dimension grain incorrect,P,none,0
 experiment_0,dbt_max,2026-05-02T09:35:16Z,5,Dimensional Integrity,Duplicate dimension rows,(P->H),none,0
 experiment_0,dbt_max,2026-05-02T09:35:16Z,6,Dimensional Integrity,Missing dimension PK,P,minor,-5
-experiment_0,dbt_max,2026-05-02T09:35:16Z,7,Relational Integrity,Missing FK (blocking joins),(P->H),max,-20
-experiment_0,dbt_max,2026-05-02T09:35:16Z,8,Relational Integrity,Missing interdimensional FK,(P->H),max,-15
+experiment_0,dbt_max,2026-05-02T09:35:16Z,7,Relational Integrity,Missing FK (blocking joins),(P->H),serious,-15
+experiment_0,dbt_max,2026-05-02T09:35:16Z,8,Relational Integrity,Missing interdimensional FK,(P->H),serious,-10
 experiment_0,dbt_max,2026-05-02T09:35:16Z,9,Extensibility,Missing additional keys,P,moderate,-5
 experiment_0,dbt_max,2026-05-02T09:35:16Z,10,Analytical View (Q1),Cannot answer question,H,none,0
 experiment_0,dbt_max,2026-05-02T09:35:16Z,11,Analytical View (Q1),Incorrect or missing metrics,H,none,0

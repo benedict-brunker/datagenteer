@@ -41,6 +41,14 @@ import yaml
 _RESULTS_DIR = Path(__file__).resolve().parents[3] / "evaluation" / "results"
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
+# Display names for each participant — must match viz.DEFAULT_WORKFLOW_COLS.
+_PARTICIPANT_DISPLAY: dict[str, str] = {
+    "agt_abg": "Supervised Agent",
+    "agt_bro": "Guarded Agent",
+    "agt_ws":  "Multiagent",
+    "dbt_max": "Human",
+}
+
 
 # ---------------------------------------------------------------------------
 # Config loading and validation
@@ -134,6 +142,126 @@ def _apply_overrides(df: pd.DataFrame, overrides: dict) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
+# QualEvalMerged.csv construction
+# ---------------------------------------------------------------------------
+
+def _build_qual_merged(
+    df: pd.DataFrame,
+    excel_path: Path,
+    output_path: Path,
+    dry_run: bool = False,
+) -> pd.DataFrame:
+    """Build QualEvalMerged.csv from comprehensive results + QualEF Framework sheet.
+
+    Mirrors the transposition / merge logic in norms_and_weights.ipynb (cells 76–91):
+    qual_penalty_id* columns are transposed into per-criterion rows, participant IDs
+    are mapped to display names, and the result is merged with the Framework sheet so
+    every row carries both the penalty value and the framework metadata needed by viz.
+    """
+    df_framework = pd.read_excel(excel_path, sheet_name="Framework")
+    df_framework = df_framework.drop(df_framework.index[33:])
+
+    def _dedecimalize(val: Any) -> str:
+        s = val if isinstance(val, str) else str(val)
+        m = re.search(r"(\d{1,2})", s)
+        return m.group() if m else s
+
+    df_framework["Failure ID"] = df_framework["Failure ID"].astype(str).apply(_dedecimalize)
+
+    qual_cols = [c for c in df.columns if "qual_penalty_id" in c]
+    df_work = df.copy()
+    df_work["_display"] = df_work["participant_id"].map(_PARTICIPANT_DISPLAY)
+
+    penalty_df = df_work[["_display"] + qual_cols].T.reset_index()
+    penalty_df.columns = ["penalty_id"] + penalty_df.iloc[0, 1:].tolist()
+    penalty_df = penalty_df.drop(penalty_df.index[0]).reset_index(drop=True)
+
+    def _extract_id(name: str) -> str | None:
+        m = re.search(r"qual_penalty_id(\d{1,2})", name)
+        return m.group(1) if m else None
+
+    penalty_df["Failure ID"] = penalty_df["penalty_id"].apply(_extract_id)
+
+    def _title_case(name: str) -> str:
+        return " ".join(w.capitalize() for w in name.split("_", maxsplit=2))
+
+    penalty_df.columns = [_title_case(c) for c in penalty_df.columns]
+    penalty_df.rename(columns={"Failure id": "Failure ID"}, inplace=True)
+
+    df_qual = df_framework.merge(penalty_df, on="Failure ID", how="inner")
+
+    if not dry_run:
+        df_qual.to_csv(output_path, index=False)
+
+    return df_qual
+
+
+# ---------------------------------------------------------------------------
+# Latency summary table
+# ---------------------------------------------------------------------------
+
+def _build_latency_table(
+    participants: list[str],
+    view_latency_norm: pd.Series,
+    build_latency_norm: pd.Series,
+    lat_detail_df: pd.DataFrame,
+    df_comprehensive: pd.DataFrame,
+) -> pd.DataFrame:
+    """Build a per-participant latency summary table with a Baseline row appended."""
+    rows = pd.DataFrame({"participant_id": participants})
+
+    # Average raw view latency (ms), sentinels excluded
+    if not lat_detail_df.empty and "execution_ms" in lat_detail_df.columns:
+        avg_view = (
+            lat_detail_df[lat_detail_df["execution_ms"] > 0]
+            .groupby("participant_id")["execution_ms"]
+            .mean()
+            .rename("avg_raw_view_ms")
+        )
+        rows = rows.merge(avg_view.reset_index(), on="participant_id", how="left")
+    else:
+        rows["avg_raw_view_ms"] = float("nan")
+
+    # Average raw build latency (s/model)
+    if "build_s_per_model" in df_comprehensive.columns:
+        build_raw = df_comprehensive.set_index("participant_id")["build_s_per_model"].rename("avg_raw_build_s_per_model")
+        rows = rows.merge(build_raw.reset_index(), on="participant_id", how="left")
+    else:
+        rows["avg_raw_build_s_per_model"] = float("nan")
+
+    # Normalized scores
+    rows["view_latency_norm"] = rows["participant_id"].map(view_latency_norm)
+    rows["build_latency_norm"] = rows["participant_id"].map(build_latency_norm)
+
+    # Weighted scores
+    rows["view_latency_weighted"] = rows["view_latency_norm"] * 0.05
+    rows["build_latency_weighted"] = rows["build_latency_norm"] * 0.05
+
+    # Baseline row
+    baseline_view_ms = (
+        lat_detail_df.drop_duplicates("view")["baseline_ms"].mean()
+        if not lat_detail_df.empty and "baseline_ms" in lat_detail_df.columns
+        else float("nan")
+    )
+    baseline_build_s = (
+        float(df_comprehensive["build_baseline_s_per_model"].iloc[0])
+        if "build_baseline_s_per_model" in df_comprehensive.columns
+        else float("nan")
+    )
+    baseline_row = pd.DataFrame([{
+        "participant_id": "Baseline",
+        "avg_raw_view_ms": baseline_view_ms,
+        "avg_raw_build_s_per_model": baseline_build_s,
+        "view_latency_norm": 1.0,
+        "build_latency_norm": 1.0,
+        "view_latency_weighted": 0.05,
+        "build_latency_weighted": 0.05,
+    }])
+
+    return pd.concat([rows, baseline_row], ignore_index=True)
+
+
+# ---------------------------------------------------------------------------
 # Figure generation
 # ---------------------------------------------------------------------------
 
@@ -160,14 +288,19 @@ def _generate_figures(
                 "view_latency_norm": "View Latency",
                 "build_latency_norm": "Build Latency",
             }
+            _lat_vals = df_scored[score_cols].values.flatten()
+            _lat_floor = min(0.0, float(_lat_vals[~pd.isna(_lat_vals)].min()))
+            _lat_ceil = max(1.5, float(df_scored[score_cols].max().max()) * 1.1)
+            _lat_floor = _lat_floor * 1.1 if _lat_floor < 0 else 0.0
+            _lat_labels = [_PARTICIPANT_DISPLAY.get(p, p) for p in participant_labels]
             fig, _ = viz.normalized_score_bars(
                 df_scored,
                 score_cols=score_cols,
                 participant_col="participant_id",
-                participant_labels=participant_labels,
+                participant_labels=_lat_labels,
                 bar_labels=bar_labels,
                 title="Normalized Latency Scores",
-                ylim=(-1.5, max(2.0, df_scored[score_cols].max().max() * 1.1)),
+                ylim=(_lat_floor, _lat_ceil),
             )
             if not dry_run:
                 fig.savefig(figures_dir / "latency_norm_barchart.png", dpi=150, bbox_inches="tight")
@@ -512,6 +645,20 @@ def run(
         print(f"  [dry-run] Would write: {rankings_path}")
         print(f"  [dry-run] Would write: {comprehensive_path}")
 
+    latency_table = _build_latency_table(
+        participants=df["participant_id"].tolist(),
+        view_latency_norm=view_latency_norm,
+        build_latency_norm=build_latency_norm,
+        lat_detail_df=lat_detail_df,
+        df_comprehensive=df_comprehensive,
+    )
+    latency_summary_path = experiment_dir / "latency_summary.csv"
+    if not dry_run:
+        latency_table.to_csv(latency_summary_path, index=False)
+        print(f"  Latency table→ {latency_summary_path}")
+    else:
+        print(f"  [dry-run] Would write: {latency_summary_path}")
+
     # ------------------------------------------------------------------
     # Step 8 — Figures
     # ------------------------------------------------------------------
@@ -519,6 +666,9 @@ def run(
         print("\n--- Step 8: Generate figures ---")
         figures_dir = experiment_dir / "analysis" / "figures"
         qual_merged_csv = experiment_dir / "QualEvalMerged.csv"
+        if excel_files:
+            print("  Building QualEvalMerged.csv ...")
+            _build_qual_merged(df, excel_files[0], qual_merged_csv, dry_run=dry_run)
         _generate_figures(
             df_scored=df_scored,
             df_comprehensive=df_comprehensive,

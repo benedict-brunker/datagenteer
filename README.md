@@ -25,10 +25,10 @@ iLab_Project6/
 
 The two dbt repos that hold participant outputs live **outside** this repo:
 
-| Repo | Path | Group |
-|------|------|-------|
-| `retail_dbt_agentic` | `~/DataScience/iLab/retail_dbt_agentic/` | Experimental (agents) |
-| `retail_dbt_robotic` | copied to project root, untracked | Control (human) |
+| Repo | Group |
+|------|-------|
+| <a href=https://github.com/benedict-brunker/retail_dbt_agentic>retail_dbt_agentic<\a>|  | Experimental (agents) |
+| <a href=https://github.com/benedict-brunker/retail_dbt_robotic> | Control (human) |
 
 ---
 
@@ -37,7 +37,7 @@ The two dbt repos that hold participant outputs live **outside** this repo:
 | # | Name | Status | Task |
 |---|------|--------|------|
 | 0 | Star schema refactoring | **Complete** | Refactor a flat denormalized table into a star schema; answer 3 analytical questions |
-| 1 | Loyalty card integration | **In progress** | Integrate two new loyalty card sources into the existing normalized star schema; answer 7 analytical questions |
+| 1 | Loyalty card integration | **Complete** | Integrate two new loyalty card sources into the existing normalized star schema; answer 7 analytical questions |
 | 2 | SCD tracking | Planned | Ingest a Q1 2025 CRM re-export with changed customer attributes; implement SCD Type 2 via dbt snapshots |
 
 Task briefs: `experiments/experiment_<n>/`

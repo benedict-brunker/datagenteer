@@ -168,6 +168,18 @@ def _name_stem(name: str) -> str:
     return s
 
 
+def mart_postgres_names(
+    models: dict[tuple[str, str, str], ModelInfo],
+    pipeline: str,
+) -> frozenset[str]:
+    """Return postgres relation names for mart-sublayer gold models in a pipeline."""
+    return frozenset(
+        postgres_name
+        for (pip, lyr, postgres_name), info in models.items()
+        if pip == pipeline and lyr == "gold" and getattr(info, "sublayer", None) == "mart"
+    )
+
+
 def find_silver_model_for_gold(
     models: dict[tuple[str, str, str], ModelInfo],
     pipeline: str,

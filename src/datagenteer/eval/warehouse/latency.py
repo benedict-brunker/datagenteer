@@ -23,7 +23,7 @@ from psycopg2.extensions import QueryCanceledError
 
 from ..core.config import load_config
 from ..core.db import get_connection, list_tables
-from .dbt_parser import parse_project
+from .dbt_parser import parse_project, mart_postgres_names
 
 # Default gold pipeline suffixes per experiment — mirrors run_checks._EXPERIMENT_GOLD_PIPELINES.
 _EXPERIMENT_GOLD_PIPELINES: dict[str, list[str]] = {
@@ -39,14 +39,6 @@ _SUFFIX_TO_PIPELINE_KEY: dict[str, str] = {
     "n_gold": "n",
     "gold":   "n",
 }
-
-
-def _mart_postgres_names(models: dict, pipeline: str) -> frozenset[str]:
-    return frozenset(
-        postgres_name
-        for (pip, lyr, postgres_name), info in models.items()
-        if pip == pipeline and lyr == "gold" and getattr(info, "sublayer", None) == "mart"
-    )
 
 
 def _explain_analyze(conn, schema: str, view: str) -> dict:
@@ -137,7 +129,7 @@ def collect_latency(
     for suffix in pipelines:
         pipeline_char = _SUFFIX_TO_PIPELINE_KEY.get(suffix, suffix[0])
         schema = config.schema(suffix)
-        mart_names = sorted(_mart_postgres_names(models, pipeline_char))
+        mart_names = sorted(mart_postgres_names(models, pipeline_char))
 
         if not mart_names:
             print(f"\n[latency] No mart models found for pipeline {suffix} — skipping.")

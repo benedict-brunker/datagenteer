@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from ..core.db import list_tables, find_fact_table_candidates
+from .dbt_parser import mart_postgres_names as _mart_postgres_names
 
 # Update this set when the warehouse adds new dimension entities.
 KNOWN_DIM_ENTITIES: frozenset[str] = frozenset({
@@ -56,15 +57,6 @@ def _is_dim(name: str) -> bool:
         return True
     lower = name.lower()
     return any(entity in lower for entity in KNOWN_DIM_ENTITIES)
-
-
-def _mart_postgres_names(models: dict, pipeline: str) -> frozenset[str]:
-    """Return the set of postgres relation names that are mart-sublayer models."""
-    return frozenset(
-        postgres_name
-        for (pip, lyr, postgres_name), info in models.items()
-        if pip == pipeline and lyr == "gold" and getattr(info, "sublayer", None) == "mart"
-    )
 
 
 def classify_gold_schema(

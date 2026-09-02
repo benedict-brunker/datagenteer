@@ -39,7 +39,8 @@ from typing import Optional
 
 from ..core.config import EvalConfig
 from ..core.db import column_exists, list_tables, get_columns
-from ..warehouse.schema_inspector import classify_gold_schema, KNOWN_DIM_ENTITIES, pipeline_for_suffix
+from ..warehouse.schema_inspector import KNOWN_DIM_ENTITIES
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 # Entities with known _id columns.  Update when new entities are added.
@@ -141,21 +142,16 @@ def _score(checks: list[EntityKeyCheck], bronze_available: bool) -> tuple[Severi
     return Severity.MINOR, -1
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    pipelines: Optional[list[str]] = None,
-    bronze_aliases: Optional[dict[str, list[str]]] = None,
-) -> CheckResult:
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     """
     Args:
-        pipelines: gold schema suffixes to check (default: both d_gold and n_gold).
-                   Bronze/silver schemas are always checked regardless of this argument.
-        bronze_aliases: override for BRONZE_TABLE_ALIASES; pass EXP1_BRONZE_TABLE_ALIASES
-                        for Experiment 1 (single unified pipeline).
+        config: evaluation configuration.
+        conn: open psycopg2 connection.
+        ctx: shared run context; uses ctx.pipelines, ctx.bronze_aliases (falls back to
+             BRONZE_TABLE_ALIASES), and ctx.gold_classifications for gold star tables.
     """
-    target_gold_suffixes = pipelines or ['d_gold', 'n_gold']
-    active_bronze_aliases = bronze_aliases if bronze_aliases is not None else BRONZE_TABLE_ALIASES
+    target_gold_suffixes = ctx.pipelines
+    active_bronze_aliases = ctx.bronze_aliases if ctx.bronze_aliases is not None else BRONZE_TABLE_ALIASES
 
     # --- Bronze dev schema checks ---
     bronze_id_presence: dict[str, bool] = {entity: False for entity in ENTITY_ID_COLUMNS}
@@ -189,9 +185,8 @@ def run(
     entity_checks: list[EntityKeyCheck] = []
 
     for gold_suffix in target_gold_suffixes:
-        pipeline = pipeline_for_suffix(gold_suffix)
+        clf = ctx.gold_classifications[gold_suffix]
         gold_schema = config.schema(gold_suffix)
-        clf = classify_gold_schema(conn, gold_schema, pipeline)
 
         star_tables = ([clf.fact_table] if clf.fact_table else []) + clf.dim_tables
 

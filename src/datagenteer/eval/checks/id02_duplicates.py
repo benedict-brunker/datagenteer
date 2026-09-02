@@ -5,7 +5,7 @@ Checks the gold-layer fact table for duplicate rows.  Agents and humans choose
 their own fact table names and aliases, so this check does not hardcode a
 table name.  Resolution order per pipeline suffix (e.g. 'd_gold', 'n_gold'):
 
-  1. Explicit override via `fact_table_overrides` — use that table name.
+  1. Explicit override via ctx.fact_table_overrides — use that table name.
   2. Auto-discovery — find the table/view in the schema with the most surrogate
      key columns (_sk suffix).  The fact table joins to every dimension, so it
      accumulates the highest _sk count; dimension tables may also carry one or
@@ -41,7 +41,7 @@ from typing import Optional
 
 from ..core.config import EvalConfig
 from ..core.db import table_exists, find_fact_table_candidates, get_pk_columns
-from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 
@@ -129,41 +129,19 @@ def _score(duplicate_pct: float) -> tuple[Severity, int]:
     return Severity.NONE, 0
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    pipelines: Optional[list[str]] = None,
-    fact_table_overrides: Optional[dict[str, str]] = None,
-) -> CheckResult:
-    """
-    Args:
-        config: evaluation configuration.
-        conn: open psycopg2 connection.
-        pipelines: schema suffixes to check, e.g. ["d_gold", "n_gold"].
-                   Defaults to both.
-        fact_table_overrides: maps schema_suffix -> fact table name.  When
-            provided for a suffix, that table is used directly.  When absent,
-            the fact table is auto-discovered via the surrogate-key heuristic.
-    """
-    target_suffixes = pipelines or ["d_gold", "n_gold"]
-    overrides = fact_table_overrides or {}
-
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     all_results: list[FactCheckResult] = []
 
-    for suffix in target_suffixes:
+    for suffix in ctx.pipelines:
+        clf = ctx.gold_classifications[suffix]
         schema = config.schema(suffix)
-        pipeline = pipeline_for_suffix(suffix)
-        clf = classify_gold_schema(conn, schema, pipeline,
-                                   fact_table_override=overrides.get(suffix))
 
         if clf.fact_table:
-            sk_count = None
-            if suffix not in overrides:
+            if suffix not in ctx.fact_table_overrides:
                 candidates = find_fact_table_candidates(conn, schema)
                 if candidates:
                     top_name, top_sk_count = candidates[0]
                     tie = len(candidates) > 1 and candidates[1][1] == top_sk_count
-                    sk_count = top_sk_count
                     all_results.append(
                         _check_table(conn, schema, top_name,
                                      auto_discovered=True, sk_count=top_sk_count, candidate_tie=tie)

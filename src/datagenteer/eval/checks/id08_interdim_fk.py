@@ -18,8 +18,8 @@ Scoring:
   Moderate (-15): All paths joinable but ≥1 only via a brittle attribute (e.g. a name)
   Pass       (0): All paths use good join keys (SK, unique ID, or natural date)
 
-Join paths are configured per-experiment. Default: Experiment 0 paths.
-Pass custom paths via the `interdim_paths` argument to run().
+Join paths are configured per-experiment via ctx.interdim_paths.
+Defaults to DEFAULT_INTERDIM_PATHS when ctx.interdim_paths is None.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from ..core.db import (
     referential_integrity_pct,
     join_row_delta,
 )
-from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 
@@ -213,29 +213,15 @@ def _eval_path(conn, schema: str, path: dict, dim_tables: list[str]) -> dict:
     return out
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    models=None,
-    pipelines: Optional[list[str]] = None,
-    interdim_paths: Optional[list[dict]] = None,
-    fact_table_overrides: Optional[dict[str, str]] = None,
-) -> CheckResult:
-    paths = interdim_paths if interdim_paths is not None else DEFAULT_INTERDIM_PATHS
-    target_suffixes = pipelines or ["d_gold", "n_gold"]
-    overrides = fact_table_overrides or {}
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
+    paths = ctx.interdim_paths if ctx.interdim_paths is not None else DEFAULT_INTERDIM_PATHS
 
     schema_detail: list[dict] = []
     all_path_results: list[dict] = []
 
-    for suffix in target_suffixes:
-        pipeline = pipeline_for_suffix(suffix)
+    for suffix in ctx.pipelines:
+        clf = ctx.gold_classifications[suffix]
         schema = config.schema(suffix)
-        clf = classify_gold_schema(
-            conn, schema, pipeline,
-            fact_table_override=overrides.get(suffix),
-            models=models,
-        )
 
         if not clf.dim_tables:
             schema_detail.append({

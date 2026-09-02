@@ -1,0 +1,625 @@
+from __future__ import annotations
+
+import json
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from langchain_core.messages import HumanMessage, AIMessage, BaseMessage, ToolMessage
+
+from datagenteer.config.settings import settings
+from datagenteer.tools.dbt_edit import apply_dbt_file_change, create_dbt_file
+from datagenteer.tools.dbt_run import run_dbt_compile, run_dbt_build
+from datagenteer.metrics.baseline import start_metrics_session, get_metrics_session, end_metrics_session
+from datagenteer.agents.baseline.agent import agent
+
+
+EXIT_COMMANDS = {"exit", "quit", "q"}
+HELP_COMMANDS = {"help", "/help"}
+HISTORY_COMMANDS = {"history", "/history"}
+CLEAR_COMMANDS = {"clear", "/clear"}
+SAVE_COMMANDS = {"save", "/save"}
+
+APPROVE_COMMANDS = {"approve", "approve = true", "yes, apply it", "yes apply it"}
+REJECT_COMMANDS = {"reject", "approve = false", "no, cancel", "cancel"}
+
+
+@dataclass
+class PendingApproval:
+    approval_type: str
+    request_summary: str
+    original_user_request: str
+
+    relative_path: str = ""
+    new_content: str = ""
+    preview_diff: str = ""
+
+    command_name: str = ""
+    command_args: Dict[str, Any] = field(default_factory=dict)
+
+    status: str = "pending"
+
+
+@dataclass
+class CLISessionState:
+    messages: List[BaseMessage] = field(default_factory=list)
+    pending_approval: Optional[PendingApproval] = None
+    session_id: str = field(
+        default_factory=lambda: datetime.now().strftime("%Y%m%d_%H%M%S")
+    )
+    final_task_status: str = "in_progress"
+
+
+def get_history_dir() -> Path:
+    history_dir = settings.cli_sessions_dir
+    history_dir.mkdir(parents=True, exist_ok=True)
+    return history_dir
+
+
+def get_history_file_path(session_id: str) -> Path:
+    return get_history_dir() / f"cli_session_{session_id}.json"
+
+
+def infer_model_name_from_relative_path(relative_path: str) -> str:
+    return Path(relative_path).stem
+
+
+def print_banner() -> None:
+    print("=" * 72)
+    print("Baseline Agent Interactive CLI")
+    print("Type a request and press Enter.")
+    print("Commands: help, history, clear, save, exit")
+    print("=" * 72)
+
+
+def print_help() -> None:
+    print(
+        "\nAvailable commands:\n"
+        "  help      Show this help message\n"
+        "  history   Print the stored conversation history\n"
+        "  clear     Clear the current session history\n"
+        "  save      Save the current session history to JSON now\n"
+        "  exit      Exit the CLI\n"
+        "\nApproval commands:\n"
+        "  approve   Approve the pending change\n"
+        "  reject    Reject the pending change\n"
+        "\nNotes:\n"
+        "  - Full session history is stored in memory\n"
+        "  - Session history is also written to JSON\n"
+        "  - Approval is handled by the CLI as a lightweight checkpoint\n"
+    )
+
+
+def print_history(messages: List[BaseMessage]) -> None:
+    if not messages:
+        print("\nNo history stored yet.")
+        return
+
+    print("\nStored session history:")
+    print("-" * 72)
+
+    for i, msg in enumerate(messages, start=1):
+        if isinstance(msg, HumanMessage):
+            role = "User"
+        elif isinstance(msg, AIMessage):
+            role = "Agent"
+        else:
+            role = msg.__class__.__name__
+
+        print(f"{i:02d}. {role}:")
+        print(msg.content)
+        print("-" * 72)
+
+
+def read_user_input() -> Optional[str]:
+    try:
+        return input("\nYou > ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print("\nSession closed.")
+        return None
+
+
+def dbt_command_succeeded(result_text: str) -> bool:
+    return "[dbt compile] Status: SUCCESS" in result_text or "[dbt build] Status: SUCCESS" in result_text
+
+
+def serialise_messages(messages: List[BaseMessage]) -> List[Dict[str, Any]]:
+    serialised: List[Dict[str, Any]] = []
+    for msg in messages:
+        if isinstance(msg, HumanMessage):
+            role = "human"
+        elif isinstance(msg, AIMessage):
+            role = "ai"
+        else:
+            role = msg.__class__.__name__.lower()
+        serialised.append({"role": role, "content": msg.content})
+    return serialised
+
+
+def save_history_to_json(session_state: CLISessionState) -> Path:
+    output_path = get_history_file_path(session_state.session_id)
+    payload = {
+        "session_id": session_state.session_id,
+        "saved_at": datetime.now().isoformat(),
+        "pending_approval": (
+            {
+                "approval_type": session_state.pending_approval.approval_type,
+                "request_summary": session_state.pending_approval.request_summary,
+                "original_user_request": session_state.pending_approval.original_user_request,
+                "relative_path": session_state.pending_approval.relative_path,
+                "new_content": session_state.pending_approval.new_content,
+                "preview_diff": session_state.pending_approval.preview_diff,
+                "command_name": session_state.pending_approval.command_name,
+                "command_args": session_state.pending_approval.command_args,
+                "status": session_state.pending_approval.status,
+            }
+            if session_state.pending_approval
+            else None
+        ),
+        "messages": serialise_messages(session_state.messages),
+    }
+    output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    return output_path
+
+
+def response_requires_approval(text: str) -> bool:
+    lowered = text.lower()
+    approval_markers = [
+        "approval required",
+        "explicit approval",
+        "reply with approve",
+        "approve to continue",
+        "awaiting approval",
+        "requires approval",
+        "before applying",
+        "please review the proposed change",
+        "let me know if you approve",
+        "approve it to be applied",
+        "do you approve",
+        "proposed change",
+        "would you like me to proceed",
+        "please confirm if you would like me to run",
+        "please confirm if you would like me to proceed",
+        "please confirm if you approve",
+    ]
+    return any(marker in lowered for marker in approval_markers)
+
+
+def infer_pending_command_from_text(user_input: str) -> Optional[Dict[str, Any]]:
+    text = user_input.lower().strip()
+    if "dbt build" in text:
+        command_args: Dict[str, Any] = {}
+        if "--full-refresh" in text:
+            command_args["full_refresh"] = True
+        return {
+            "command_name": "run_dbt_build",
+            "command_args": command_args,
+            "request_summary": "Pending approval for dbt build command execution.",
+        }
+    if "dbt compile" in text:
+        return {
+            "command_name": "run_dbt_compile",
+            "command_args": {},
+            "request_summary": "Pending approval for dbt compile command execution.",
+        }
+    return None
+
+
+def record_ai_message_usage(last_message: AIMessage) -> None:
+    metrics_session = get_metrics_session()
+    if not metrics_session:
+        return
+
+    usage = getattr(last_message, "usage_metadata", None) or {}
+    response_metadata = getattr(last_message, "response_metadata", None) or {}
+
+    prompt_tokens = usage.get("input_tokens", 0)
+    completion_tokens = usage.get("output_tokens", 0)
+    model_name = response_metadata.get("model_name") or settings.openai_model
+
+    if prompt_tokens or completion_tokens:
+        metrics_session.record_llm_usage(
+            model_name=model_name,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+        )
+
+
+def stream_agent_response(messages: List[BaseMessage]) -> Dict[str, Any]:
+    final_text = ""
+    captured_relative_path = None
+    captured_new_content = None
+    captured_preview_diff = None
+
+    print("\nAgent >")
+
+    for step in agent.stream(
+        {"messages": messages},
+        stream_mode="values",
+    ):
+        current_messages = step.get("messages", [])
+        if not current_messages:
+            continue
+
+        last_message = current_messages[-1]
+
+        if isinstance(last_message, AIMessage):
+            record_ai_message_usage(last_message)
+
+        tool_calls = getattr(last_message, "tool_calls", None)
+        if tool_calls:
+            metrics_session = get_metrics_session()
+            for tc in tool_calls:
+                tool_name = tc.get("name")
+                tool_args = tc.get("args", {})
+
+                if metrics_session and tool_name:
+                    metrics_session.record_tool_request(tool_name)
+
+                if tool_name in {"preview_dbt_file_change", "preview_dbt_file_creation"}:
+                    if metrics_session:
+                        metrics_session.record_proposal_iteration()
+                    captured_relative_path = tool_args.get("relative_path")
+                    captured_new_content = tool_args.get("new_content")
+
+        if isinstance(last_message, ToolMessage):
+            tool_output = str(last_message.content)
+            if (
+                captured_relative_path
+                and "--- before/" in tool_output
+                and "+++ after/" in tool_output
+            ):
+                captured_preview_diff = tool_output
+            elif (
+                captured_relative_path
+                and "=== DBT FILE CREATION PREVIEW ===" in tool_output
+            ):
+                captured_preview_diff = tool_output
+
+        if hasattr(last_message, "content") and isinstance(last_message.content, str):
+            final_text = last_message.content
+
+    print(final_text if final_text else "[No final text returned]")
+
+    return {
+        "final_text": final_text,
+        "relative_path": captured_relative_path,
+        "new_content": captured_new_content,
+        "preview_diff": captured_preview_diff,
+    }
+
+
+def process_normal_user_turn(user_input: str, session_state: CLISessionState) -> None:
+    metrics_session = get_metrics_session()
+
+    if session_state.messages and metrics_session:
+        metrics_session.record_human_response_time(reason="guidance")
+        metrics_session.record_guidance_turn()
+
+    if session_state.pending_approval is not None:
+        session_state.pending_approval = None
+
+    session_state.messages.append(HumanMessage(content=user_input))
+
+    response_data = stream_agent_response(session_state.messages)
+    if metrics_session:
+        metrics_session.mark_agent_response_finished()
+    final_response = response_data["final_text"]
+
+    session_state.messages.append(AIMessage(content=final_response))
+
+    if response_requires_approval(final_response):
+        command_info = infer_pending_command_from_text(user_input)
+
+        if response_data["preview_diff"]:
+            session_state.pending_approval = PendingApproval(
+                approval_type="file_change",
+                request_summary="Pending dbt file change awaiting explicit approval.",
+                original_user_request=user_input,
+                relative_path=response_data["relative_path"] or "",
+                new_content=response_data["new_content"] or "",
+                preview_diff=response_data["preview_diff"] or "",
+            )
+        elif command_info and command_info.get("command_name"):
+            session_state.pending_approval = PendingApproval(
+                approval_type="command_execution",
+                request_summary=command_info["request_summary"],
+                original_user_request=user_input,
+                command_name=command_info["command_name"],
+                command_args=command_info["command_args"],
+            )
+        else:
+            print("\n[CLI] Approval-like language detected, but no concrete pending action was staged.")
+            print("[CLI] No pending approval recorded.")
+            session_state.pending_approval = None
+
+        if session_state.pending_approval is not None:
+            print("\n[CLI] Pending approval recorded. Type 'approve' or 'reject'.")
+    else:
+        print("\n[DEBUG] No approval marker detected in the agent response.")
+
+    if (
+        session_state.pending_approval is None
+        and session_state.final_task_status == "in_progress"
+        and not final_response.lower().startswith("an error occurred")
+    ):
+        session_state.final_task_status = "success"
+
+    save_path = save_history_to_json(session_state)
+    print(f"\n[CLI] Session history saved to: {save_path}")
+
+
+def process_approval_turn(approved: bool, session_state: CLISessionState) -> None:
+    pending = session_state.pending_approval
+    metrics_session = get_metrics_session()
+
+    if pending is None:
+        print("\n[CLI] There is no pending approval request.")
+        return
+
+    if metrics_session:
+        metrics_session.record_human_response_time(
+            reason="approval" if approved else "rejection"
+        )
+
+    if not approved:
+        if metrics_session:
+            metrics_session.record_rejection()
+
+        if pending.approval_type == "file_change":
+            rejection_message = (
+                f"Rejected. Do not apply the proposed dbt change for "
+                f"'{pending.relative_path}'."
+            )
+        else:
+            rejection_message = (
+                f"Rejected. Do not execute the pending command action: "
+                f"'{pending.command_name}'."
+            )
+
+        session_state.messages.append(HumanMessage(content=rejection_message))
+        session_state.messages.append(AIMessage(content="Change rejected by user. No file changes were applied."))
+
+        pending.status = "rejected"
+        session_state.pending_approval = None
+        session_state.final_task_status = "rejected"
+
+        save_path = save_history_to_json(session_state)
+        print(f"\n[CLI] Rejection recorded. Session history saved to: {save_path}")
+        return
+
+    if approved:
+        if metrics_session:
+            metrics_session.record_approval()
+
+        if pending.approval_type == "command_execution" and not pending.command_name:
+            session_state.pending_approval = None
+            session_state.final_task_status = "command_failed"
+            error_text = "Error: pending command approval is missing a command name."
+            print(f"\nAgent > {error_text}")
+            session_state.messages.append(AIMessage(content=error_text))
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Approval attempt saved to: {save_path}")
+            return
+
+        if pending.approval_type == "command_execution":
+            approval_message = (
+                f"Approved. Execute the pending command action "
+                f"'{pending.command_name}' with args {pending.command_args}."
+            )
+            session_state.messages.append(HumanMessage(content=approval_message))
+            print("\n[CLI] Executing the approved command directly...")
+
+            if pending.command_name == "run_dbt_build":
+                command_result = run_dbt_build.invoke(pending.command_args)
+            elif pending.command_name == "run_dbt_compile":
+                command_result = run_dbt_compile.invoke(pending.command_args)
+            else:
+                command_result = f"Error: unsupported pending command '{pending.command_name}'."
+
+            print(f"\nAgent > {command_result}")
+            session_state.messages.append(AIMessage(content=command_result))
+
+            pending.status = "approved"
+            session_state.pending_approval = None
+
+            if str(command_result).startswith("Error") or not dbt_command_succeeded(str(command_result)):
+                session_state.final_task_status = "command_failed"
+            else:
+                session_state.final_task_status = "success"
+
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Command approval completed. Session history saved to: {save_path}")
+            return
+
+        if pending.approval_type == "file_change" and not pending.relative_path:
+            session_state.pending_approval = None
+            session_state.final_task_status = "apply_failed"
+            error_text = "Error: pending file-change approval is missing a target file path."
+            print(f"\nAgent > {error_text}")
+            session_state.messages.append(AIMessage(content=error_text))
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Approval attempt saved to: {save_path}")
+            return
+
+        approval_message = (
+            f"Approved. Apply the previously previewed dbt file change for "
+            f"'{pending.relative_path}' exactly as previewed."
+        )
+        session_state.messages.append(HumanMessage(content=approval_message))
+
+        is_creation_preview = "=== DBT FILE CREATION PREVIEW ===" in pending.preview_diff
+
+        if is_creation_preview:
+            print("\n[CLI] Creating the approved file directly...")
+            if metrics_session:
+                metrics_session.record_tool_execution("create_dbt_file")
+            apply_result = create_dbt_file.invoke(
+                {
+                    "relative_path": pending.relative_path,
+                    "new_content": pending.new_content,
+                    "approved": True,
+                }
+            )
+        else:
+            print("\n[CLI] Applying the stored approved change directly...")
+            if metrics_session:
+                metrics_session.record_tool_execution("apply_dbt_file_change")
+            apply_result = apply_dbt_file_change.invoke(
+                {
+                    "relative_path": pending.relative_path,
+                    "new_content": pending.new_content,
+                    "approved": True,
+                }
+            )
+
+        print(f"\nAgent > {apply_result}")
+        session_state.messages.append(AIMessage(content=apply_result))
+
+        if str(apply_result).startswith("Error") or "Change not applied" in str(apply_result):
+            pending.status = "apply_failed"
+            session_state.pending_approval = None
+            session_state.final_task_status = "apply_failed"
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Approval attempt saved to: {save_path}")
+            return
+
+        model_name = infer_model_name_from_relative_path(pending.relative_path)
+        print(f"\n[CLI] Running scoped dbt compile for: {model_name}")
+        compile_result = run_dbt_compile.invoke({"select": model_name})
+        print(f"\nAgent > {compile_result}")
+        session_state.messages.append(AIMessage(content=compile_result))
+
+        if not dbt_command_succeeded(str(compile_result)):
+            pending.status = "compile_failed"
+            session_state.pending_approval = None
+            session_state.final_task_status = "compile_failed"
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Compile failed. Session history saved to: {save_path}")
+            return
+
+        print(f"\n[CLI] Running scoped dbt build for: {model_name}")
+        build_result = run_dbt_build.invoke({"select": model_name})
+        print(f"\nAgent > {build_result}")
+        session_state.messages.append(AIMessage(content=build_result))
+
+        if not dbt_command_succeeded(str(build_result)):
+            pending.status = "build_failed"
+            session_state.pending_approval = None
+            session_state.final_task_status = "build_failed"
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Build failed. Session history saved to: {save_path}")
+            return
+
+        pending.status = "approved"
+        session_state.pending_approval = None
+        session_state.final_task_status = "success"
+        save_path = save_history_to_json(session_state)
+        print(f"\n[CLI] Approval completed. Session history saved to: {save_path}")
+
+
+def run_cli() -> int:
+    print_banner()
+
+    session_state = CLISessionState()
+    start_metrics_session(session_label=f"baseline_cli_{session_state.session_id}")
+
+    while True:
+        user_input = read_user_input()
+
+        if user_input is None:
+            save_path = save_history_to_json(session_state)
+            print(f"[CLI] Final session history saved to: {save_path}")
+            final_status = (
+                session_state.final_task_status
+                if session_state.final_task_status != "in_progress"
+                else "abandoned"
+            )
+            end_metrics_session(final_task_status=final_status)
+            return 0
+
+        if not user_input:
+            continue
+
+        lowered = user_input.lower()
+
+        if lowered in EXIT_COMMANDS:
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Final session history saved to: {save_path}")
+            final_status = (
+                session_state.final_task_status
+                if session_state.final_task_status != "in_progress"
+                else "abandoned"
+            )
+            end_metrics_session(final_task_status=final_status)
+            print("Exiting CLI.")
+            return 0
+
+        if lowered in HELP_COMMANDS:
+            print_help()
+            continue
+
+        if lowered in HISTORY_COMMANDS:
+            print_history(session_state.messages)
+            continue
+
+        if lowered in CLEAR_COMMANDS:
+            session_state.messages.clear()
+            session_state.pending_approval = None
+            save_path = save_history_to_json(session_state)
+            print("\n[CLI] Session history cleared.")
+            print(f"[CLI] Empty session saved to: {save_path}")
+            continue
+
+        if lowered in SAVE_COMMANDS:
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Session history saved to: {save_path}")
+            continue
+
+        if lowered in APPROVE_COMMANDS:
+            process_approval_turn(approved=True, session_state=session_state)
+            continue
+
+        if lowered in REJECT_COMMANDS:
+            process_approval_turn(approved=False, session_state=session_state)
+            continue
+
+        try:
+            process_normal_user_turn(
+                user_input=user_input,
+                session_state=session_state,
+            )
+        except KeyboardInterrupt:
+            error_text = (
+                "Request interrupted. The model request may have been waiting on a retry "
+                "after a rate-limit response."
+            )
+            print(f"\nAgent > {error_text}")
+            session_state.final_task_status = "abandoned"
+            session_state.messages.append(HumanMessage(content=user_input))
+            session_state.messages.append(AIMessage(content=error_text))
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Session history saved to: {save_path}")
+        except Exception as exc:
+            exc_text = str(exc)
+            if "429" in exc_text or "Too Many Requests" in exc_text:
+                error_text = (
+                    "Rate limit reached while calling the model API. "
+                    "Please wait a moment and try again."
+                )
+            else:
+                error_text = f"An error occurred while processing the request: {exc}"
+            print(f"\nAgent > {error_text}")
+            session_state.final_task_status = "error"
+            session_state.messages.append(HumanMessage(content=user_input))
+            session_state.messages.append(AIMessage(content=error_text))
+            save_path = save_history_to_json(session_state)
+            print(f"\n[CLI] Session history saved to: {save_path}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run_cli())

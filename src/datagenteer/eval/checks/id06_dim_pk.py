@@ -31,7 +31,7 @@ from typing import Optional
 from ..core.config import EvalConfig
 from ..core.db import get_pk_columns, get_sk_columns, check_column_uniqueness
 from ..warehouse.dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
-from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 
@@ -127,31 +127,18 @@ def _score(dim_results: list[DimPKResult]) -> tuple[Severity, int]:
     return Severity.NONE, 0
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    models: Optional[dict] = None,
-    pipelines: Optional[list[str]] = None,
-    fact_table_overrides: Optional[dict[str, str]] = None,
-) -> CheckResult:
-    target_suffixes = pipelines or ['d_gold', 'n_gold']
-    overrides = fact_table_overrides or {}
-
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     all_dim_results: list[DimPKResult] = []
     schema_detail: list[dict] = []
 
-    for suffix in target_suffixes:
-        pipeline = pipeline_for_suffix(suffix)
+    for suffix in ctx.pipelines:
+        clf = ctx.gold_classifications[suffix]
+        pipeline = clf.pipeline
         schema = config.schema(suffix)
-        clf = classify_gold_schema(
-            conn, schema, pipeline,
-            fact_table_override=overrides.get(suffix),
-            models=models,
-        )
 
         suffix_results: list[DimPKResult] = []
         for table in clf.dim_tables:
-            suffix_results.append(_check_dim(conn, schema, table, models, pipeline))
+            suffix_results.append(_check_dim(conn, schema, table, ctx.models, pipeline))
 
         all_dim_results.extend(suffix_results)
         schema_detail.append({

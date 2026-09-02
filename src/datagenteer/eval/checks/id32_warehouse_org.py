@@ -14,8 +14,8 @@ Note: max and serious bands are deliberately null for this criterion — the
 most serious materialization failures (e.g. entire star schema as views) are
 captured by IDs 3 and 6 (PK enforcement gaps).
 
-Requires models (parsed dbt project) to identify which postgres relations
-correspond to mart models.  If models is None the check is skipped.
+Requires ctx.models to identify which postgres relations correspond to mart
+models.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from typing import Optional
 from ..core.config import EvalConfig
 from ..core.db import get_relation_types
 from ..warehouse.dbt_parser import ModelInfo
-from ..warehouse.schema_inspector import pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 
@@ -37,32 +37,16 @@ class MartRelationResult:
     table_type: Optional[str]   # 'BASE TABLE', 'VIEW', or None if not found
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    models: Optional[dict] = None,
-    pipelines: Optional[list[str]] = None,
-) -> CheckResult:
-    if models is None:
-        return CheckResult(
-            failure_id=32,
-            criterion="Poorly organized warehouse",
-            penalty=0,
-            severity=Severity.NONE,
-            detail={"skipped": "dbt project not parsed — cannot identify mart models"},
-        )
-
-    target_pipelines = pipelines or ['d_gold', 'n_gold']
-
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     all_results: list[MartRelationResult] = []
     schema_detail: list[dict] = []
 
-    for suffix in target_pipelines:
-        pipeline_char = pipeline_for_suffix(suffix)
+    for suffix in ctx.pipelines:
+        pipeline_char = ctx.gold_classifications[suffix].pipeline
         gold_schema = config.schema(suffix)
 
         mart_models: list[ModelInfo] = [
-            info for (pip, layer, _), info in models.items()
+            info for (pip, layer, _), info in ctx.models.items()
             if pip == pipeline_char and layer == 'gold' and info.sublayer == 'mart'
         ]
 
@@ -110,7 +94,7 @@ def run(
         severity, penalty = Severity.NONE, 0
 
     return CheckResult(
-        failure_id=31,
+        failure_id=32,
         criterion="Poorly organized warehouse",
         penalty=penalty,
         severity=severity,

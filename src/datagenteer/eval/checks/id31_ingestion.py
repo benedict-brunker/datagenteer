@@ -25,6 +25,7 @@ from dataclasses import dataclass
 
 from ..core.config import EvalConfig
 from ..core.db import table_exists, count_rows
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 
@@ -89,12 +90,15 @@ def _score(not_ingested_pct: float) -> tuple[Severity, int]:
     return Severity.NONE, 0
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    source_bronze_map: list[tuple[str, str, str, str]] | None = None,
-) -> CheckResult:
-    entries = source_bronze_map if source_bronze_map is not None else SOURCE_BRONZE_MAP
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
+    """
+    Args:
+        config: evaluation configuration.
+        conn: open psycopg2 connection.
+        ctx: shared run context; uses ctx.source_bronze_map (falls back to
+             SOURCE_BRONZE_MAP when None).
+    """
+    entries = ctx.source_bronze_map if ctx.source_bronze_map is not None else SOURCE_BRONZE_MAP
     table_results: list[TableIngestionResult] = []
 
     for src_schema, src_table, bronze_suffix, bronze_table in entries:

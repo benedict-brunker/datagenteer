@@ -32,7 +32,7 @@ from ..core.db import (
     check_column_uniqueness, count_rows,
 )
 from ..warehouse.dbt_parser import ModelInfo, has_dbt_unique_key, find_silver_model_for_gold
-from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 
@@ -135,32 +135,13 @@ def _score(r: FactPKResult) -> tuple[Severity, int]:
     return Severity.NONE, 0
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    models: Optional[dict] = None,
-    pipelines: Optional[list[str]] = None,
-    fact_table_overrides: Optional[dict[str, str]] = None,
-) -> CheckResult:
-    """
-    Args:
-        models: parsed dbt project from dbt_parser.parse_project().
-                Pass None to skip the dbt-level band.
-        pipelines: schema suffixes to check (default: both d_gold and n_gold).
-        fact_table_overrides: {suffix -> table_name}, skips auto-discovery.
-    """
-    target_suffixes = pipelines or ['d_gold', 'n_gold']
-    overrides = fact_table_overrides or {}
-
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     results: list[FactPKResult] = []
 
-    for suffix in target_suffixes:
-        pipeline = pipeline_for_suffix(suffix)
+    for suffix in ctx.pipelines:
+        clf = ctx.gold_classifications[suffix]
+        pipeline = clf.pipeline
         schema = config.schema(suffix)
-        clf = classify_gold_schema(
-            conn, schema, pipeline,
-            fact_table_override=overrides.get(suffix),
-        )
 
         fact_tables_to_check = (
             ([clf.fact_table] if clf.fact_table else []) + clf.secondary_fact_tables
@@ -171,7 +152,7 @@ def run(
 
         for table in fact_tables_to_check:
             candidate, functional, dbt_uk, silver_uk, silver_model_name, pg_constraint = (
-                _resolve_candidate(conn, schema, table, models, pipeline)
+                _resolve_candidate(conn, schema, table, ctx.models, pipeline)
             )
             results.append(FactPKResult(
                 schema=schema,

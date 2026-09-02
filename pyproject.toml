@@ -26,6 +26,15 @@ matplotlib = "^3.10.9"
 seaborn = "^0.13.2"
 altair = "^6.1.0"
 anthropic = "^0.104.1"
+langgraph = ">=1.0,<2.0"
+fastapi = ">=0.100,<1.0"
+uvicorn = ">=0.30,<1.0"
+pydantic = ">=2.0,<3.0"
+
+[tool.poetry.scripts]
+datagenteer-baseline   = "datagenteer.agents.baseline.cli:run_cli"
+datagenteer-multi      = "datagenteer.agents.multi.cli:main"
+datagenteer-guardrails = "datagenteer.agents.guardrails.cli:main"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.0.3"

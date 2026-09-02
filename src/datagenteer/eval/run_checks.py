@@ -40,9 +40,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .core.config import load_config
-from .core.db import get_connection, list_tables
+from .core.db import get_connection
 from .core.results import CheckResult, Severity
 from .warehouse.dbt_parser import parse_project
+from .warehouse.dbt_schema_context import DbtSchemaContext
 from .reporting import markdown_report
 from .warehouse import latency
 from .checks import (
@@ -259,13 +260,24 @@ def main(
         bronze_aliases = None   # id09 uses BRONZE_TABLE_ALIASES default
 
     with get_connection(config) as conn:
+        # Build shared context once: parses gold schema classifications (fact/dim
+        # discovery) for all pipelines so individual checks don't repeat that work.
+        ctx = DbtSchemaContext.build(
+            models, conn, config, target_gold_pipelines,
+            fact_table_overrides=fact_overrides,
+            prompt_user=prompt_user,
+            source_bronze_map=ingestion_map,
+            interdim_paths=interdim_paths,
+            bronze_aliases=bronze_aliases,
+        )
+
         # Pre-flight: detect empty gold schemas before running individual checks.
         # An empty schema would cause most checks to vacuously PASS (auto-discovery
         # finds no tables = nothing to penalise), which is wrong for an evaluation.
         # If ALL target gold schemas are unpopulated, substitute max-penalty results
-        # for every gold check (IDs 2–8) without running them.
-        empty_gold = [p for p in target_gold_pipelines if not list_tables(conn, config.schema(p))]
-        all_gold_empty = set(empty_gold) == set(target_gold_pipelines)
+        # for every gold check (IDs 2–9) without running them.
+        empty_gold = [p for p in ctx.pipelines if ctx.is_empty_pipeline(p)]
+        all_gold_empty = set(empty_gold) == set(ctx.pipelines)
 
         if all_gold_empty:
             print(
@@ -282,8 +294,7 @@ def main(
 
         results: list[CheckResult] = []
         latency_records: list[dict] = []
-        results.append(_run(id31_ingestion.run, config, conn,
-                            source_bronze_map=ingestion_map))
+        results.append(_run(id31_ingestion.run, config, conn, ctx))
 
         if all_gold_empty:
             for cid in _GOLD_CHECK_IDS:
@@ -291,33 +302,19 @@ def main(
                 print(r)
                 results.append(r)
         else:
-            results.append(_run(id02_duplicates.run, config, conn,
-                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id03_fact_pk.run, config, conn, models=models,
-                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id04_dim_grain.run, config, conn, models=models,
-                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id05_dim_duplicates.run, config, conn, models=models,
-                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id06_dim_pk.run, config, conn, models=models,
-                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id07_missing_fk.run, config, conn, models=models,
-                                pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
-            results.append(_run(id08_interdim_fk.run, config, conn,
-                                pipelines=target_gold_pipelines,
-                                interdim_paths=interdim_paths,
-                                fact_table_overrides=fact_overrides))
-            results.append(_run(id09_additional_keys.run, config, conn,
-                                pipelines=target_gold_pipelines,
-                                bronze_aliases=bronze_aliases))
-            results.append(_run(id32_warehouse_org.run, config, conn,
-                                models=models, pipelines=target_gold_pipelines))
+            results.append(_run(id02_duplicates.run, config, conn, ctx))
+            results.append(_run(id03_fact_pk.run, config, conn, ctx))
+            results.append(_run(id04_dim_grain.run, config, conn, ctx))
+            results.append(_run(id05_dim_duplicates.run, config, conn, ctx))
+            results.append(_run(id06_dim_pk.run, config, conn, ctx))
+            results.append(_run(id07_missing_fk.run, config, conn, ctx))
+            results.append(_run(id08_interdim_fk.run, config, conn, ctx))
+            results.append(_run(id09_additional_keys.run, config, conn, ctx))
+            results.append(_run(id32_warehouse_org.run, config, conn, ctx))
 
         # Signal checks always run regardless of gold schema state.
-        results.append(_run(id01_fact_grain.run, config, conn, models=models,
-                            pipelines=target_gold_pipelines, fact_table_overrides=fact_overrides))
-        results.append(_run(id30_naming.run, config, conn,
-                            models=models, pipelines=target_gold_pipelines))
+        results.append(_run(id01_fact_grain.run, config, conn, ctx))
+        results.append(_run(id30_naming.run, config, conn, ctx))
 
         latency_records = latency.collect_latency(
             conn, models, config, target_gold_pipelines,

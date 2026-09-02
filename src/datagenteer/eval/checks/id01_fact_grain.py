@@ -19,12 +19,11 @@ evaluator should verify the inferred column is actually the intended PK.
 """
 
 from __future__ import annotations
-from typing import Optional
 
 from ..core.config import EvalConfig
 from ..core.db import get_pk_columns, get_sk_columns, get_columns, count_rows
 from ..warehouse.dbt_parser import find_model
-from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 _SCD2_PAIRS = [('valid_from', 'valid_to'), ('effective_from', 'effective_to')]
@@ -40,8 +39,8 @@ def _detect_scd2(columns: list[str]) -> bool:
 
 def _resolve_grain_key(
     conn, schema: str, table: str,
-    models: Optional[dict], pipeline: str,
-) -> tuple[Optional[str], str]:
+    models, pipeline: str,
+) -> tuple[str | None, str]:
     """Return (column, source) where source is one of: postgres_constraint /
     dbt_unique_key / sk_heuristic / none."""
     pk_cols = get_pk_columns(conn, schema, table)
@@ -63,26 +62,13 @@ def _resolve_grain_key(
     return None, "none"
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    models: Optional[dict] = None,
-    pipelines: Optional[list[str]] = None,
-    fact_table_overrides: Optional[dict[str, str]] = None,
-) -> CheckResult:
-    target_suffixes = pipelines or ['d_gold', 'n_gold']
-    overrides = fact_table_overrides or {}
-
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     schema_detail: list[dict] = []
 
-    for suffix in target_suffixes:
-        pipeline = pipeline_for_suffix(suffix)
+    for suffix in ctx.pipelines:
+        clf = ctx.gold_classifications[suffix]
+        pipeline = clf.pipeline
         schema = config.schema(suffix)
-        clf = classify_gold_schema(
-            conn, schema, pipeline,
-            fact_table_override=overrides.get(suffix),
-            models=models,
-        )
 
         if clf.fact_table is None:
             schema_detail.append({
@@ -93,7 +79,7 @@ def run(
             continue
 
         table = clf.fact_table
-        grain_key, grain_key_source = _resolve_grain_key(conn, schema, table, models, pipeline)
+        grain_key, grain_key_source = _resolve_grain_key(conn, schema, table, ctx.models, pipeline)
         total_rows = count_rows(conn, schema, table)
         cols = get_columns(conn, schema, table)
         sk_cols = get_sk_columns(conn, schema, table)
@@ -123,7 +109,7 @@ def run(
         schema_detail.append({
             "schema": schema,
             "fact_table": table,
-            "auto_discovered": overrides.get(suffix) is None,
+            "auto_discovered": ctx.fact_table_overrides.get(suffix) is None,
             "grain_key": grain_key,
             "grain_key_source": grain_key_source,
             "total_rows": total_rows,

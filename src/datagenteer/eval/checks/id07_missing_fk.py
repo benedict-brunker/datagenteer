@@ -40,7 +40,7 @@ from typing import Optional
 from ..core.config import EvalConfig
 from ..core.db import get_pk_columns, get_sk_columns, get_columns, column_exists
 from ..warehouse.dbt_parser import find_model, find_silver_model_for_gold, ModelInfo
-from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 # Dimensions whose absence from the fact table is not penalised.
@@ -210,27 +210,14 @@ def _check_interdim(conn, schema: str, dim_tables: list[str]) -> list[InterdimPa
     return results
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    models: Optional[dict] = None,
-    pipelines: Optional[list[str]] = None,
-    fact_table_overrides: Optional[dict[str, str]] = None,
-) -> CheckResult:
-    target_suffixes = pipelines or ['d_gold', 'n_gold']
-    overrides = fact_table_overrides or {}
-
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     all_blocked: list[JoinCheck] = []
     schema_detail: list[dict] = []
 
-    for suffix in target_suffixes:
-        pipeline = pipeline_for_suffix(suffix)
+    for suffix in ctx.pipelines:
+        clf = ctx.gold_classifications[suffix]
+        pipeline = clf.pipeline
         schema = config.schema(suffix)
-        clf = classify_gold_schema(
-            conn, schema, pipeline,
-            fact_table_override=overrides.get(suffix),
-            models=models,
-        )
 
         if clf.fact_table is None:
             schema_detail.append({
@@ -249,7 +236,7 @@ def run(
 
         # Resolve each dim's functional PK once.
         dim_pks: dict[str, Optional[str]] = {
-            dim: _resolve_dim_pk(conn, schema, dim, models, pipeline)
+            dim: _resolve_dim_pk(conn, schema, dim, ctx.models, pipeline)
             for dim in dim_tables
         }
 

@@ -12,48 +12,34 @@ Signals surfaced per pipeline:
   - Count of unclassified relations (strongest signal of naming confusion).
   - Whether dimension relations consistently use the 'dim_' prefix.
 
-When models is None (dbt project not parsed), model_filename and alias_set are
-omitted but DB-level naming signals (classifications, unclassified count) still appear.
+When ctx.models is empty the dbt project wasn't parsed; model_filename and
+alias_set are omitted but DB-level naming signals still appear.
 """
 
 from __future__ import annotations
-from typing import Optional
 
 from ..core.config import EvalConfig
 from ..core.db import list_tables
-from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..core.results import CheckResult, Severity
 
 
-def _get_model_filename(models: Optional[dict], pipeline: str, postgres_name: str) -> Optional[str]:
-    if models is None:
-        return None
+def _get_model_filename(models: dict, pipeline: str, postgres_name: str) -> str | None:
     info = models.get((pipeline, 'gold', postgres_name))
     return info.model_name if info else None
 
 
-def _mart_postgres_names(models: Optional[dict], pipeline: str) -> frozenset[str]:
-    if models is None:
-        return frozenset()
-    return frozenset(
-        pn for (pip, lyr, pn), info in models.items()
-        if pip == pipeline and lyr == 'gold' and getattr(info, 'sublayer', None) == 'mart'
-    )
-
-
-def run(
-    config: EvalConfig,
-    conn,
-    models: Optional[dict] = None,
-    pipelines: Optional[list[str]] = None,
-) -> CheckResult:
-    target_suffixes = pipelines or ['d_gold', 'n_gold']
-
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     schema_detail: list[dict] = []
 
-    for suffix in target_suffixes:
-        pipeline = pipeline_for_suffix(suffix)
+    for suffix in ctx.pipelines:
+        clf = ctx.gold_classifications[suffix]
+        pipeline = clf.pipeline
         schema = config.schema(suffix)
+        mart_names = ctx.mart_names[pipeline]
+
+        # Use list_tables for the full sorted iteration — includes mart views that
+        # are in the DB, and handles the empty-schema fast path accurately.
         all_tables = list_tables(conn, schema)
 
         if not all_tables:
@@ -65,9 +51,6 @@ def run(
                 "warnings": [],
             })
             continue
-
-        clf = classify_gold_schema(conn, schema, pipeline, models=models)
-        mart_names = _mart_postgres_names(models, pipeline)
 
         classif: dict[str, str] = {}
         if clf.fact_table:
@@ -81,8 +64,8 @@ def run(
 
         relations = []
         for pname in sorted(all_tables):
-            filename = _get_model_filename(models, pipeline, pname)
-            alias_set: Optional[bool] = None if filename is None else (filename != pname)
+            filename = _get_model_filename(ctx.models, pipeline, pname)
+            alias_set: bool | None = None if filename is None else (filename != pname)
             relations.append({
                 "postgres_name": pname,
                 "model_filename": filename,

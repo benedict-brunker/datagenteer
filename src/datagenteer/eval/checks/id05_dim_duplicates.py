@@ -20,11 +20,10 @@ non-SCD2 dim tables (total_duplicates / total_rows):
 
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Optional
 
 from ..core.config import EvalConfig
 from ..core.db import get_columns
-from ..warehouse.schema_inspector import classify_gold_schema, pipeline_for_suffix
+from ..warehouse.dbt_schema_context import DbtSchemaContext
 from ..checks.id04_dim_grain import _detect_scd2
 from ..core.results import CheckResult, Severity
 
@@ -83,27 +82,13 @@ def _score(duplicate_pct: float) -> tuple[Severity, int]:
     return Severity.NONE, 0
 
 
-def run(
-    config: EvalConfig,
-    conn,
-    models=None,
-    pipelines: Optional[list[str]] = None,
-    fact_table_overrides: Optional[dict[str, str]] = None,
-) -> CheckResult:
-    target_suffixes = pipelines or ['d_gold', 'n_gold']
-    overrides = fact_table_overrides or {}
-
+def run(config: EvalConfig, conn, ctx: DbtSchemaContext) -> CheckResult:
     all_results: list[DimDuplicateResult] = []
     schema_detail: list[dict] = []
 
-    for suffix in target_suffixes:
-        pipeline = pipeline_for_suffix(suffix)
+    for suffix in ctx.pipelines:
+        clf = ctx.gold_classifications[suffix]
         schema = config.schema(suffix)
-        clf = classify_gold_schema(
-            conn, schema, pipeline,
-            fact_table_override=overrides.get(suffix),
-            models=models,
-        )
 
         suffix_results = [_check_table(conn, schema, t) for t in clf.dim_tables]
         all_results.extend(suffix_results)
